@@ -1,0 +1,33 @@
+<%- include("partials/header", { title: slide ? "Edit slide" : "Add a slide", adminUser, csrfToken }) %>
+<main class="container admin-main admin-form-page">
+  <a class="back-link" href="/admin/slides">← Back to slideshow</a>
+  <div class="admin-title-row"><div><p class="eyebrow eyebrow-dark"><span class="eyebrow-dot"></span> HOMEPAGE</p><h1><%= slide ? "Edit slide" : "Add a slide" %></h1><p class="muted">Hindi and English captions are managed as separate slides, with the same order number.</p></div></div>
+  <form class="admin-panel admin-form item-editor" method="post" action="<%= slide ? `/admin/slides/${slide.id}` : '/admin/slides' %>">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <% if (error) { %><p class="form-error" role="alert"><%= error %></p><% } %>
+    <div class="form-row">
+      <label>Language
+        <select name="locale" required>
+          <option value="hi" <%= slide?.locale === "hi" ? "selected" : "" %>>हिन्दी</option>
+          <option value="en" <%= slide?.locale === "en" ? "selected" : "" %>>English</option>
+        </select>
+      </label>
+      <label>Display order<input name="position" type="number" min="1" max="10000" value="<%= slide?.position || 1 %>" required><small>Use the same number for translated slides.</small></label>
+    </div>
+    <label>Slide title<input name="title" value="<%= slide?.title || '' %>" maxlength="180" required></label>
+    <label>Caption<textarea name="caption" rows="3" maxlength="500"><%= slide?.caption || '' %></textarea></label>
+    <label>Slide image
+      <input id="slide-image" data-image-url name="image_url" value="<%= slide?.image_url || '' %>" maxlength="500" placeholder="Choose an image from your gallery" required>
+    </label>
+    <%- include("partials/image-picker", { inputId: "slide-image", imageUrl: slide?.image_url || "" }) %>
+    <label>Image fitting
+      <select name="image_fit" required>
+        <option value="cover" <%= slide?.image_fit !== "contain" ? "selected" : "" %>>Fill the frame (best for landscape photos)</option>
+        <option value="contain" <%= slide?.image_fit === "contain" ? "selected" : "" %>>Show the full image (best for posters)</option>
+      </select>
+    </label>
+    <label class="checkbox-label"><input type="checkbox" name="published" <%= !slide || slide.published ? "checked" : "" %>> Show this slide on the homepage</label>
+    <div class="form-actions"><button class="button button-dark" type="submit"><%= slide ? "Save changes" : "Add slide" %></button></div>
+  </form>
+</main>
+<%- include("partials/footer") %>

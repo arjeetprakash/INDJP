@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="<%= locale %>">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#14261f">
+  <meta name="description" content="<%= page?.hero_text || t.footerText %>">
+  <title><%= title ? `${title} | INDJP` : "INDJP" %></title>
+  <link rel="stylesheet" href="/assets/styles.css?v=6">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="topline"></div>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="/" aria-label="INDJP home">
+        <span class="brand-mark">जन</span>
+        <span class="brand-name"><span>INDJP</span><small>भारतीय राष्ट्रीय लोकतांत्रिक जनता पार्टी</small></span>
+      </a>
+      <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-nav"><%= t.menu %></button>
+      <nav class="primary-nav" id="primary-nav" aria-label="Primary navigation">
+        <a href="/" class="<%= currentPath === '/' ? 'active' : '' %>"><%= t.navHome %></a>
+        <a href="/#about"><%= t.navAbout %></a>
+        <a href="/news" class="<%= currentPath.startsWith('/news') ? 'active' : '' %>"><%= t.navNews %></a>
+        <a href="/events" class="<%= currentPath.startsWith('/events') ? 'active' : '' %>"><%= t.navEvents %></a>
+        <a class="nav-cta" href="/join"><%= t.navJoin %></a>
+        <a class="language-link" href="/language/<%= locale === 'hi' ? 'en' : 'hi' %>" lang="<%= locale === 'hi' ? 'en' : 'hi' %>"><%= t.otherLanguage %></a>
+      </nav>
+    </div>
+  </header>

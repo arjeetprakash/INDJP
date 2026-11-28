@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title><%= title ? `${title} | INDJP Admin` : "INDJP Admin" %></title>
+  <link rel="stylesheet" href="/assets/styles.css?v=6">
+</head>
+<body class="admin-body">
+  <header class="admin-header">
+    <div class="container admin-header-inner">
+      <a class="brand admin-brand" href="/admin/dashboard"><span class="brand-mark">जन</span><span class="brand-name"><span>INDJP</span><small>Site administration</small></span></a>
+      <% if (adminUser) { %>
+        <div class="admin-account"><span><%= adminUser.email %></span><form method="post" action="/admin/logout"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="button button-outline" type="submit">Sign out</button></form></div>
+      <% } %>
+    </div>
+  </header>
+  <% if (adminUser) { %>
+  <div class="admin-nav-wrap"><nav class="container admin-nav" aria-label="Admin navigation">
+    <a href="/admin/dashboard" class="<%= currentPath === '/admin/dashboard' ? 'active' : '' %>">Overview</a>
+    <a href="/admin/content" class="<%= currentPath.startsWith('/admin/content') ? 'active' : '' %>">Page text</a>
+    <a href="/admin/join-form" class="<%= currentPath.startsWith('/admin/join-form') ? 'active' : '' %>">Join form</a>
+    <a href="/admin/media" class="<%= currentPath.startsWith('/admin/media') ? 'active' : '' %>">Media & gallery</a>
+    <a href="/admin/slides" class="<%= currentPath.startsWith('/admin/slides') ? 'active' : '' %>">Homepage slides</a>
+    <a href="/admin/articles" class="<%= currentPath.startsWith('/admin/articles') ? 'active' : '' %>">News</a>
+    <a href="/admin/events" class="<%= currentPath.startsWith('/admin/events') ? 'active' : '' %>">Events</a>
+    <a href="/admin/submissions" class="<%= currentPath.startsWith('/admin/submissions') ? 'active' : '' %>">Submissions</a>
+    <a href="/" target="_blank" rel="noopener">View site ↗</a>
+  </nav></div>
+  <% } %>

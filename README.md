@@ -1,1 +1,50 @@
-# INDJP
+# INDJP dynamic website
+
+A bilingual Hindi/English site for indjp.in, built with Node.js, Express, EJS and PostgreSQL. The orange-themed homepage includes the party's purpose, commitments, ideology, Janata Party history, a national-president biography and locally stored photos. News, events, page content, images and form submissions are managed through the protected `/admin` area.
+
+## What is included
+
+- Responsive public homepage with an editable five-image slideshow, party purpose, commitments, ideology, party history and national-president biography. Events remain available from the Events page, without a homepage upcoming-events section.
+- Hindi and English page copy and content entries, with a persistent language selector.
+- Admin sign-in, grouped Hindi/English homepage editors, a shared Media & Gallery with image previews and in-place selection, slideshow controls, a bilingual join-form builder for custom sections and required/optional fields, and draft/publish workflows for news and events.
+- Membership and contact forms saved to the admin inbox, including a snapshot of custom membership answers.
+- CSRF protection, secure sessions stored in PostgreSQL, login/form rate limits, password hashing, output escaping and image re-encoding.
+- `/health` endpoint for hosting health checks.
+
+## Run locally
+
+Requirements: Node.js 20.9+. Local preview uses an embedded PostgreSQL-compatible database, so you do not need to install or configure a separate database.
+
+1. Install dependencies and start:
+
+   ```sh
+   npm run dev
+   ```
+
+On first run, the development command creates a private `.env` file with a random admin password and stores preview data in `.local-data`. The initial Hindi/English page content, join forms and database schema are created automatically. The homepage copy, commitments, ideology and slogans can be updated under **Page text**. Use **Join form** to add bilingual sections and fields, set answer types, and mark fields required or optional; consent to the privacy notice remains required. Choose images from **Media & gallery**, where uploaded and built-in site images are available to reuse. Commitment cards use one `heading|description` pair per line; principles and slogans use one line each. Keep the printed admin password private; it is also saved in `.env`. Visit `http://localhost:3000/admin/login`.
+
+The local embedded database and in-memory sessions are for preview only. A Render deployment must set `NODE_ENV=production` and a PostgreSQL `DATABASE_URL`; production uses PostgreSQL-backed sessions and data.
+
+To rotate an existing admin password, change `ADMIN_EMAIL` and `ADMIN_PASSWORD` in the environment and run `npm run admin:reset` against the same database. Do not commit `.env` or paste secrets into chat.
+
+## Deploy to Render
+
+1. Push this project to a private GitHub repository and create a Render PostgreSQL database.
+2. Create a Render Web Service from that repository. Set the build command to `npm ci` and the start command to `npm start`.
+3. Add these environment variables in Render:
+   - `NODE_ENV=production`
+   - `DATABASE_URL` set to the database's **internal** connection URL
+   - `SESSION_SECRET` set to a newly generated random value of at least 32 characters
+   - `ADMIN_EMAIL` and `ADMIN_PASSWORD` set to a dedicated admin account; the password must be at least 14 characters
+   - `UPLOAD_DIR=/var/data/uploads`
+4. Attach a persistent disk mounted at `/var/data`. Uploaded images live on that disk; without it, uploads can disappear on service replacement or redeploy. Confirm the selected Render plan supports persistent disks and budget for the database, web service and disk.
+5. Test the Render `onrender.com` address first: check `/health`, public pages in both languages, admin sign-in, a draft/published article and event, image upload, and form submissions.
+6. Only after testing, add `indjp.in` and `www.indjp.in` as custom domains in the Render service settings. Copy the exact DNS records Render displays into the domain registrar's DNS panel, then wait for Render's TLS verification. Do not replace existing DNS records until you are ready to move the live site.
+
+Render manages the service and database; this project does not access or modify your Render account or DNS. Never share credentials. Back up the database and uploaded-media disk, and agree on a retention process for membership/contact submissions before launch. The privacy notice is a starter and must be reviewed and completed by the party before collecting real submissions.
+
+## Tests
+
+```sh
+npm test
+```

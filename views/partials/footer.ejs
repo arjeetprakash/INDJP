@@ -1,0 +1,25 @@
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div>
+        <a class="brand footer-brand" href="/">
+          <span class="brand-mark">जन</span>
+          <span class="brand-name"><span>INDJP</span><small>भारतीय राष्ट्रीय लोकतांत्रिक जनता पार्टी</small></span>
+        </a>
+        <p><%= t.footerText %></p>
+      </div>
+      <div class="footer-links">
+        <a href="/news"><%= t.navNews %></a>
+        <a href="/events"><%= t.navEvents %></a>
+        <a href="/join"><%= t.navJoin %></a>
+        <a href="/contact"><%= t.contact %></a>
+        <a href="/privacy"><%= t.privacy %></a>
+      </div>
+    </div>
+    <div class="container footer-bottom">
+      <span>© <%= new Date().getFullYear() %> INDJP</span>
+      <a href="/admin/login"><%= t.admin %></a>
+    </div>
+  </footer>
+  <script src="/assets/site.js?v=5" defer></script>
+</body>
+</html>

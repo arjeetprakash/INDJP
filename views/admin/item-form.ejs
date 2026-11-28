@@ -1,0 +1,29 @@
+<%- include("partials/header", { title: item ? "Edit item" : "Create item", adminUser, csrfToken }) %>
+<main class="container admin-main admin-form-page">
+  <a class="back-link" href="/admin/<%= kind === "article" ? "articles" : "events" %>">← Back to <%= kind === "article" ? "news" : "events" %></a>
+  <div class="admin-title-row"><div><p class="eyebrow eyebrow-dark"><span class="eyebrow-dot"></span> CONTENT</p><h1><%= item ? "Edit" : "Create" %> <%= kind === "article" ? "news article" : "event" %></h1></div></div>
+  <form class="admin-panel admin-form item-editor" method="post" action="<%= item ? `/admin/${kind === 'article' ? 'articles' : 'events'}/${item.id}` : `/admin/${kind === 'article' ? 'articles' : 'events'}` %>">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <% if (error) { %><p class="form-error" role="alert"><%= error %></p><% } %>
+    <div class="form-row">
+      <label>Language<select name="locale"><option value="hi" <%= item?.locale === "hi" ? "selected" : "" %>>हिन्दी</option><option value="en" <%= item?.locale === "en" ? "selected" : "" %>>English</option></select></label>
+      <label>URL slug<input name="slug" value="<%= item?.slug || '' %>" maxlength="100" placeholder="generated-from-title"><small>For translated versions, use the same slug in both languages to keep the language switcher on this item.</small></label>
+    </div>
+    <label>Title<input name="title" value="<%= item?.title || '' %>" required maxlength="180"></label>
+    <label>Summary<textarea name="summary" rows="3" maxlength="500"><%= item?.summary || '' %></textarea></label>
+    <label><%= kind === "article" ? "Article text" : "Event details" %><textarea name="body" rows="12" required maxlength="12000"><%= item?.body || '' %></textarea><small>Plain text only. Line breaks are preserved.</small></label>
+    <% if (kind === "event") { %>
+      <div class="form-row"><label>Start date and time (India time)<input type="datetime-local" name="starts_at" value="<%= item?.starts_at ? new Date(item.starts_at).toLocaleString('sv-SE', { timeZone: 'Asia/Kolkata' }).replace(' ', 'T').slice(0,16) : '' %>"></label><label>Location<input name="location" value="<%= item?.location || '' %>" maxlength="180"></label></div>
+    <% } %>
+    <label>Image
+      <input id="item-image" data-image-url name="image_url" value="<%= item?.image_url || '' %>" maxlength="500" placeholder="Choose an image from your gallery">
+    </label>
+    <%- include("partials/image-picker", { inputId: "item-image", imageUrl: item?.image_url || "" }) %>
+    <label class="checkbox-label"><input type="checkbox" name="published" <%= item?.published ? "checked" : "" %>> Publish this <%= kind === "article" ? "article" : "event" %></label>
+    <div class="form-actions"><button class="button button-dark" type="submit">Save <%= kind === "article" ? "article" : "event" %></button>
+      <% if (item) { %><button class="button button-danger" type="submit" form="delete-item">Delete</button><% } %>
+    </div>
+  </form>
+  <% if (item) { %><form id="delete-item" method="post" action="/admin/<%= kind === "article" ? "articles" : "events" %>/<%= item.id %>/delete" onsubmit="return confirm('Delete this item? This cannot be undone.');"><input type="hidden" name="_csrf" value="<%= csrfToken %>"></form><% } %>
+</main>
+<%- include("partials/footer") %>

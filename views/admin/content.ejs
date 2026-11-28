@@ -1,0 +1,71 @@
+<%- include("partials/header", { title: "Pages and media", adminUser, csrfToken }) %>
+<main class="container admin-main">
+  <div class="admin-title-row"><div><p class="eyebrow eyebrow-dark"><span class="eyebrow-dot"></span> CONTENT</p><h1>Page text</h1><p class="muted">Edit the home page in Hindi and English. Choose images from Media & gallery.</p></div><a class="button button-outline" href="/admin/media">Open Media & gallery <span aria-hidden="true">→</span></a></div>
+  <% if (notice) { %><p class="notice"><%= notice %></p><% } %>
+  <% if (querySaved) { %><p class="notice">Page content saved.</p><% } %>
+  <div class="admin-content-grid">
+    <section class="admin-panel">
+      <div class="admin-panel-heading"><div><p class="eyebrow eyebrow-dark">CONTENT STUDIO</p><h2>Homepage content</h2></div><p class="muted">Choose a language, edit a section, then save its changes.</p></div>
+      <% pages.forEach((page) => { %>
+        <form class="admin-form content-form" method="post" action="/admin/content">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <input type="hidden" name="locale" value="<%= page.locale %>">
+          <h3 class="locale-heading"><%= page.locale === "hi" ? "हिन्दी" : "English" %><span><%= page.locale === "hi" ? "मुखपृष्ठ की सामग्री" : "Homepage copy" %></span></h3>
+          <fieldset class="content-group">
+            <legend>Opening & introduction</legend>
+            <label>Hero title<input name="hero_title" value="<%= page.hero_title %>" required maxlength="180"></label>
+            <label>Hero introduction<textarea name="hero_text" rows="3" required maxlength="1200"><%= page.hero_text %></textarea></label>
+            <label>Call-to-action label<input name="hero_cta" value="<%= page.hero_cta %>" required maxlength="80"></label>
+            <label>Hero image URL
+              <input id="hero-image-<%= page.locale %>" data-image-url name="hero_image" value="<%= page.hero_image %>" maxlength="500" placeholder="Choose an image or paste a secure image URL">
+              <small>Leave blank for the illustrated background.</small>
+            </label>
+            <%- include("partials/image-picker", { inputId: `hero-image-${page.locale}`, imageUrl: page.hero_image }) %>
+            <label>Purpose section title<input name="about_title" value="<%= page.about_title %>" required maxlength="180"></label>
+            <label>Purpose section text<textarea name="about_text" rows="6" required maxlength="3000"><%= page.about_text %></textarea></label>
+          </fieldset>
+          <fieldset class="content-group">
+            <legend>Our commitments & principles</legend>
+            <label>Commitment cards
+              <textarea name="commitments_text" rows="9" required maxlength="6000"><%= page.commitments_text %></textarea>
+              <small>One card per line, formatted as: heading|description</small>
+            </label>
+            <label>Our ideology
+              <textarea name="ideology_text" rows="7" required maxlength="1200"><%= page.ideology_text %></textarea>
+              <small>Enter one principle per line.</small>
+            </label>
+            <label>Our message
+              <textarea name="message_text" rows="3" required maxlength="500"><%= page.message_text %></textarea>
+              <small>Enter one slogan per line.</small>
+            </label>
+          </fieldset>
+          <fieldset class="content-group">
+            <legend>Party history</legend>
+            <label>Party history section title<input name="history_title" value="<%= page.history_title %>" required maxlength="180"></label>
+            <label>Party history text<textarea name="history_text" rows="12" required maxlength="12000"><%= page.history_text %></textarea></label>
+            <label>Party history image URL
+              <input id="history-image-<%= page.locale %>" data-image-url name="history_image" value="<%= page.history_image %>" maxlength="500" placeholder="Choose an image or paste a secure image URL">
+            </label>
+            <%- include("partials/image-picker", { inputId: `history-image-${page.locale}`, imageUrl: page.history_image }) %>
+          </fieldset>
+          <fieldset class="content-group">
+            <legend>Why join INDJP?</legend>
+            <label>Section title<input name="join_title" value="<%= page.join_title %>" required maxlength="180"></label>
+            <label>Section text<textarea name="join_text" rows="4" required maxlength="1200"><%= page.join_text %></textarea></label>
+          </fieldset>
+          <fieldset class="content-group">
+            <legend>National president</legend>
+            <label>Section title<input name="president_title" value="<%= page.president_title %>" required maxlength="180"></label>
+            <label>Biography<textarea name="president_text" rows="16" required maxlength="12000"><%= page.president_text %></textarea></label>
+            <label>Portrait image URL
+              <input id="president-image-<%= page.locale %>" data-image-url name="president_image" value="<%= page.president_image %>" maxlength="500" placeholder="Choose an image or paste a secure image URL">
+            </label>
+            <%- include("partials/image-picker", { inputId: `president-image-${page.locale}`, imageUrl: page.president_image }) %>
+          </fieldset>
+          <button class="button button-dark" type="submit">Save <%= page.locale === "hi" ? "हिन्दी" : "English" %></button>
+        </form>
+      <% }) %>
+    </section>
+  </div>
+</main>
+<%- include("partials/footer") %>

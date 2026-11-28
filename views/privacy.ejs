@@ -1,0 +1,28 @@
+<%- include("partials/header", { title, page, locale, t, currentPath }) %>
+<main id="main" class="page-main">
+  <section class="page-banner compact-banner">
+    <div class="container"><p class="eyebrow"><span class="eyebrow-dot"></span> INDJP</p><h1><%= t.privacy %></h1><p><%= locale === "hi" ? "आपकी जानकारी और उसका उपयोग कैसे किया जाता है।" : "How information you share with us is handled." %></p></div>
+  </section>
+  <section class="section">
+    <article class="container privacy-copy">
+      <% if (locale === "hi") { %>
+        <h2>हम कौन-सी जानकारी लेते हैं</h2>
+        <p>जब आप संपर्क या सदस्यता फॉर्म भेजते हैं, तो आपका नाम, ईमेल, और आपके द्वारा वैकल्पिक रूप से दी गई फ़ोन, स्थान और संदेश की जानकारी इस वेबसाइट के डेटाबेस में जमा होती है।</p>
+        <h2>इसका उपयोग</h2>
+        <p>पार्टी के अधिकृत वेबसाइट प्रशासक इस जानकारी को आपके अनुरोध का उत्तर देने और उससे संबंधित संवाद के लिए देख सकते हैं। इसे सार्वजनिक रूप से प्रदर्शित नहीं किया जाता।</p>
+        <h2>भंडारण और अनुरोध</h2>
+        <p>जानकारी वेबसाइट के होस्टिंग प्रदाता के डेटाबेस में रखी जाती है। जानकारी हटाने या उससे जुड़े अनुरोध के लिए पार्टी से संपर्क करें। इस साइट पर अभी कोई संपर्क ईमेल प्रकाशित नहीं है; कृपया केवल आवश्यक जानकारी साझा करें।</p>
+        <p class="privacy-review-note">प्रकाशन से पहले पार्टी को इस गोपनीयता सूचना की समीक्षा कर अपनी वास्तविक संपर्क और डेटा-रखने की प्रक्रिया के अनुसार इसे पूरा करना चाहिए।</p>
+      <% } else { %>
+        <h2>Information we collect</h2>
+        <p>When you submit a contact or membership form, your name and email, plus any optional phone, location and message details you provide, are stored in this website's database.</p>
+        <h2>How it is used</h2>
+        <p>Authorized party website administrators can access this information to respond to your request and related communications. It is not displayed publicly.</p>
+        <h2>Storage and requests</h2>
+        <p>Information is stored in the website hosting provider's database. Contact the party to request deletion or ask about information you have submitted. No contact email is currently published on this site; please share only information needed for your request.</p>
+        <p class="privacy-review-note">Before launch, the party should review this privacy notice and complete it to reflect its actual contact and data-retention practices.</p>
+      <% } %>
+    </article>
+  </section>
+</main>
+<%- include("partials/footer", { locale, t }) %>

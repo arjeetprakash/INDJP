@@ -1,0 +1,51 @@
+<%- include("partials/header", { title, page, locale, t, currentPath }) %>
+<main id="main" class="page-main">
+  <section class="page-banner compact-banner">
+    <div class="container"><p class="eyebrow"><span class="eyebrow-dot"></span> INDJP</p><h1><%= title %></h1><p><%= intro %></p></div>
+  </section>
+  <section class="section form-section">
+    <div class="container form-layout">
+      <div class="form-aside"><div class="form-seal">जन</div><h2><%= formType === "membership" ? page.join_title : t.contact %></h2><p><%= formType === "membership" ? page.join_text : t.footerText %></p></div>
+      <form class="public-form <%= formType === 'membership' ? 'membership-form' : '' %>" method="post" action="<%= formType === 'membership' ? '/join' : '/contact' %>">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <% if (error) { %><p class="form-error" role="alert"><%= error %></p><% } %>
+        <% if (formType === "membership") { %>
+          <% definition.sections.forEach((section) => { %>
+            <fieldset class="public-form-section">
+              <legend><%= section.title %></legend>
+              <div class="public-form-fields">
+                <% section.fields.forEach((field) => { %>
+                  <label class="<%= field.type === 'textarea' ? 'public-form-field-wide' : '' %>">
+                    <span><%= field.label %><% if (field.required) { %><span class="required-mark" aria-label="<%= locale === 'hi' ? 'आवश्यक' : 'required' %>">*</span><% } %></span>
+                    <% if (field.type === "textarea") { %>
+                      <textarea name="<%= field.key %>" rows="4" maxlength="3000" <%= field.required ? "required" : "" %>><%= formValues[field.key] || "" %></textarea>
+                    <% } else if (field.type === "select") { %>
+                      <select name="<%= field.key %>" <%= field.required ? "required" : "" %>>
+                        <option value=""><%= locale === "hi" ? "चुनें" : "Choose an option" %></option>
+                        <% field.options.forEach((option) => { %><option value="<%= option %>" <%= formValues[field.key] === option ? "selected" : "" %>><%= option %></option><% }) %>
+                      </select>
+                    <% } else { %>
+                      <input name="<%= field.key %>" type="<%= field.type %>" maxlength="<%= field.type === 'email' ? 254 : field.type === 'tel' ? 40 : 500 %>" value="<%= formValues[field.key] || '' %>" <%= field.required ? "required" : "" %> <%= field.key === "name" ? 'autocomplete="name"' : field.key === "email" ? 'autocomplete="email"' : field.key === "phone" ? 'autocomplete="tel"' : field.key === "location" ? 'autocomplete="address-level2"' : "" %>>
+                    <% } %>
+                  </label>
+                <% }) %>
+              </div>
+            </fieldset>
+          <% }) %>
+        <% } else { %>
+          <label><%= t.name %><input name="name" autocomplete="name" maxlength="120" value="<%= formValues.name || '' %>" required></label>
+          <label><%= t.email %><input name="email" type="email" autocomplete="email" maxlength="254" value="<%= formValues.email || '' %>" required></label>
+          <div class="form-row">
+            <label><%= t.phone %><input name="phone" type="tel" autocomplete="tel" maxlength="40" value="<%= formValues.phone || '' %>"></label>
+            <label><%= t.location %><input name="location" autocomplete="address-level2" maxlength="120" value="<%= formValues.location || '' %>"></label>
+          </div>
+          <label><%= t.message %><textarea name="message" rows="5" maxlength="3000"><%= formValues.message || '' %></textarea></label>
+        <% } %>
+        <label class="consent-label"><input type="checkbox" name="consent" value="yes" required <%= formValues.consent === "yes" ? "checked" : "" %>><span><%= t.consent %> <a href="/privacy"><%= t.privacy %></a>.</span></label>
+        <button class="button button-dark" type="submit"><%= t.submit %><span aria-hidden="true">→</span></button>
+        <p class="form-note"><%= t.privacy %>: <%= t.consent %></p>
+      </form>
+    </div>
+  </section>
+</main>
+<%- include("partials/footer", { locale, t }) %>

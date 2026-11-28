@@ -1,0 +1,27 @@
+<%- include("partials/header", { title: "Overview", adminUser, csrfToken }) %>
+<main class="container admin-main">
+  <div class="admin-title-row"><div><p class="eyebrow eyebrow-dark"><span class="eyebrow-dot"></span> INDJP ADMIN</p><h1>Site overview</h1><p class="muted">Welcome back. Manage the information visitors see on indjp.in.</p></div><a class="button button-dark" href="/admin/content">Edit homepage <span aria-hidden="true">→</span></a></div>
+  <div class="stats-grid">
+    <a class="stat-card" href="/admin/articles"><span>News articles</span><strong><%= counts.articles %></strong><small>Manage publication and translations</small></a>
+    <a class="stat-card" href="/admin/events"><span>Events</span><strong><%= counts.events %></strong><small>Publish and update event details</small></a>
+    <a class="stat-card" href="/admin/submissions"><span>Form submissions</span><strong><%= counts.submissions %></strong><small>Membership and contact requests</small></a>
+    <a class="stat-card" href="/admin/media"><span>Uploaded images</span><strong><%= counts.media %></strong><small>Open the full image gallery</small></a>
+    <a class="stat-card" href="/admin/slides"><span>Homepage slides</span><strong><%= counts.slides %></strong><small>Manage carousel text and order</small></a>
+  </div>
+  <section class="admin-panel quick-actions">
+    <div class="admin-panel-heading"><div><p class="eyebrow eyebrow-dark">QUICK ACTIONS</p><h2>What would you like to update?</h2></div></div>
+    <div class="quick-action-grid">
+      <a href="/admin/content"><span aria-hidden="true">✎</span><strong>Homepage content</strong><small>Update copy, portraits and images</small></a>
+      <a href="/admin/join-form"><span aria-hidden="true">☷</span><strong>Join form</strong><small>Add questions and set requirements</small></a>
+      <a href="/admin/media"><span aria-hidden="true">▧</span><strong>Media & gallery</strong><small>Upload, preview and reuse images</small></a>
+      <a href="/admin/slides/new"><span aria-hidden="true">▧</span><strong>Add a slideshow image</strong><small>Feature a new homepage photo</small></a>
+      <a href="/admin/articles/new"><span aria-hidden="true">＋</span><strong>Write news</strong><small>Create a news article or draft</small></a>
+      <a href="/admin/events/new"><span aria-hidden="true">＋</span><strong>Add an event</strong><small>Share an upcoming programme</small></a>
+    </div>
+  </section>
+  <section class="admin-panel">
+    <h2>Helpful reminders</h2>
+    <ol class="admin-steps"><li>Edit homepage content in Hindi and English.</li><li>Manage slideshow images, captions, visibility and order from Homepage slides.</li><li>Choose or upload images through the Media & gallery picker.</li><li>Configure join-form sections and required questions from Join form.</li><li>Create news and events; leave “Published” unchecked to keep drafts private, and review form submissions regularly.</li></ol>
+  </section>
+</main>
+<%- include("partials/footer") %>

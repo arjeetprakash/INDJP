@@ -1,0 +1,143 @@
+<%- include("partials/header", { title, page, locale, t, currentPath }) %>
+<main id="main">
+  <% if (slides.length) { %>
+    <section class="home-carousel <%= slides[0]?.image_fit === 'contain' ? 'showing-poster' : '' %>" data-home-carousel data-resume-label="<%= locale === 'hi' ? 'स्लाइडशो चलाएँ' : 'Play slideshow' %>" aria-label="<%= locale === 'hi' ? 'मुखपृष्ठ चित्र स्लाइडशो' : 'Homepage photo slideshow' %>">
+      <div class="carousel-track" aria-live="polite">
+        <% slides.forEach((slide, index) => { %>
+          <article class="carousel-slide fit-<%= slide.image_fit %> <%= index === 0 ? 'is-active' : '' %>" data-slide-index="<%= index %>" <%= index === 0 ? '' : 'hidden' %>>
+            <img class="carousel-image fit-<%= slide.image_fit %>" src="<%= slide.image_url %>" alt="<%= slide.title %>" <%= index === 0 ? 'fetchpriority="high"' : 'loading="lazy"' %>>
+            <div class="carousel-caption">
+              <p class="carousel-kicker"><span class="eyebrow-dot"></span> INDJP</p>
+              <h1><%= slide.title %></h1>
+              <% if (slide.caption) { %><p><%= slide.caption %></p><% } %>
+            </div>
+          </article>
+        <% }) %>
+      </div>
+      <% if (slides.length > 1) { %>
+        <div class="carousel-toolbar">
+          <button class="carousel-control carousel-pause" type="button" data-carousel-pause aria-pressed="false" aria-label="<%= locale === 'hi' ? 'स्लाइडशो रोकें' : 'Pause slideshow' %>"><span aria-hidden="true">Ⅱ</span></button>
+          <div class="carousel-dots" aria-label="<%= locale === 'hi' ? 'स्लाइड चुनें' : 'Choose slide' %>">
+            <% slides.forEach((slide, index) => { %>
+              <button class="carousel-dot <%= index === 0 ? 'is-active' : '' %>" type="button" data-carousel-dot="<%= index %>" aria-label="<%= locale === 'hi' ? `चित्र ${index + 1}` : `Slide ${index + 1}` %>" aria-current="<%= index === 0 ? 'true' : 'false' %>"></button>
+            <% }) %>
+          </div>
+          <div class="carousel-arrows">
+            <button class="carousel-control" type="button" data-carousel-prev aria-label="<%= locale === 'hi' ? 'पिछली तस्वीर' : 'Previous slide' %>">←</button>
+            <button class="carousel-control" type="button" data-carousel-next aria-label="<%= locale === 'hi' ? 'अगली तस्वीर' : 'Next slide' %>">→</button>
+          </div>
+        </div>
+      <% } %>
+    </section>
+  <% } %>
+
+  <section class="hero">
+    <div class="hero-pattern" aria-hidden="true"></div>
+    <div class="container hero-inner">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="eyebrow-dot"></span> भारतीय राष्ट्रीय लोकतांत्रिक जनता पार्टी</p>
+        <h1><%= page.hero_title %></h1>
+        <p class="hero-lede"><%= page.hero_text %></p>
+        <div class="hero-actions">
+          <a class="button button-light" href="/join"><%= page.hero_cta %><span aria-hidden="true">→</span></a>
+          <a class="text-link text-link-light" href="#about"><%= t.navAbout %><span aria-hidden="true">↓</span></a>
+        </div>
+      </div>
+      <div class="hero-art <%= page.hero_image ? 'has-image' : '' %>" aria-hidden="true">
+        <% if (page.hero_image) { %><img class="hero-photo" src="<%= page.hero_image %>" alt=""><% } %>
+        <div class="hero-orbit orbit-one"></div>
+        <div class="hero-orbit orbit-two"></div>
+        <span class="hero-spark spark-one"></span><span class="hero-spark spark-two"></span>
+      </div>
+    </div>
+    <div class="hero-bottom-line"></div>
+  </section>
+
+  <section class="section intro-section" id="about">
+    <div class="container intro-grid">
+      <div>
+        <p class="eyebrow eyebrow-dark"><span class="eyebrow-dot"></span><%= t.navAbout %></p>
+        <h2><%= page.about_title %></h2>
+      </div>
+      <div class="intro-copy">
+        <p><%= page.about_text %></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section commitments-section">
+    <div class="container">
+      <div class="section-heading commitments-heading">
+        <div><p class="eyebrow eyebrow-dark"><span class="eyebrow-dot"></span> <%= locale === "hi" ? "हमारा संकल्प" : "OUR COMMITMENT" %></p><h2><%= locale === "hi" ? "जनता के लिए, भविष्य के लिए" : "For people. For the future." %></h2></div>
+      </div>
+      <div class="commitment-grid">
+        <% (page.commitments_text || "").split(/\r?\n/).filter(Boolean).forEach((item, index) => {
+          const separator = item.indexOf("|");
+          const heading = separator < 0 ? item : item.slice(0, separator);
+          const description = separator < 0 ? "" : item.slice(separator + 1);
+        %>
+          <article class="commitment-card">
+            <span class="commitment-number"><%= String(index + 1).padStart(2, "0") %></span>
+            <h3><%= heading %></h3>
+            <p><%= description %></p>
+          </article>
+        <% }) %>
+      </div>
+      <div class="ideology-grid">
+        <div class="ideology-copy">
+          <p class="eyebrow eyebrow-dark"><span class="eyebrow-dot"></span> <%= locale === "hi" ? "हमारी विचारधारा" : "OUR IDEOLOGY" %></p>
+          <h2><%= locale === "hi" ? "जनता और राष्ट्र सर्वोपरि" : "People and nation first" %></h2>
+        </div>
+        <ul class="ideology-list">
+          <% (page.ideology_text || "").split(/\r?\n/).filter(Boolean).forEach((principle) => { %>
+            <li><span aria-hidden="true">✓</span><%= principle %></li>
+          <% }) %>
+        </ul>
+      </div>
+      <blockquote class="party-message">
+        <p class="eyebrow"><span class="eyebrow-dot"></span> <%= locale === "hi" ? "हमारा संदेश" : "OUR MESSAGE" %></p>
+        <% (page.message_text || "").split(/\r?\n/).filter(Boolean).forEach((line) => { %><p><%= line %></p><% }) %>
+      </blockquote>
+    </div>
+  </section>
+
+  <section class="section history-section">
+    <div class="container">
+      <div class="section-heading history-heading">
+        <div><p class="eyebrow eyebrow-dark"><span class="eyebrow-dot"></span> <%= locale === "hi" ? "हमारी विरासत" : "OUR HISTORY" %></p><h2><%= page.history_title %></h2></div>
+      </div>
+      <div class="history-layout">
+        <figure class="history-photo">
+          <img src="<%= page.history_image || '/assets/images/party-announcement.webp' %>" alt="<%= locale === 'hi' ? 'पटना में भारतीय राष्ट्रीय लोकतांत्रिक जनता पार्टी की घोषणा के अवसर पर उपस्थित सदस्य' : 'Members at the announcement of the Bharatiya Rashtriya Loktantrik Janata Party in Patna' %>" loading="lazy">
+          <figcaption><%= locale === "hi" ? "पटना में पार्टी गठन की घोषणा, 27 मई 2026" : "Party announcement in Patna, 27 May 2026" %></figcaption>
+        </figure>
+        <div class="history-copy"><%= page.history_text %></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section president-section" id="rashtriya-adhyaksh">
+    <div class="container">
+      <div class="president-heading">
+        <p class="eyebrow"><span class="eyebrow-dot"></span> <%= locale === "hi" ? "राष्ट्रीय अध्यक्ष" : "NATIONAL PRESIDENT" %></p>
+        <h2><%= page.president_title %></h2>
+      </div>
+      <div class="president-layout">
+        <figure class="president-photo">
+          <img src="<%= page.president_image || '/assets/images/president-profile.webp' %>" alt="<%= locale === 'hi' ? 'राष्ट्रीय अध्यक्ष डॉ रामाशीष राय' : 'National president Dr. Ramashish Rai' %>" loading="lazy">
+          <figcaption><%= locale === "hi" ? "राष्ट्रीय अध्यक्ष डॉ रामाशीष राय" : "National president Dr. Ramashish Rai" %></figcaption>
+        </figure>
+        <div class="president-copy"><%= page.president_text %></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section join-section" id="why-join">
+    <div class="container join-card">
+      <div class="join-emblem" aria-hidden="true"><span>जन</span></div>
+      <div class="join-copy"><p class="eyebrow eyebrow-dark"><span class="eyebrow-dot"></span> INDJP</p><h2><%= page.join_title %></h2><p><%= page.join_text %></p></div>
+      <a class="button button-dark" href="/join"><%= t.navJoin %><span aria-hidden="true">→</span></a>
+    </div>
+  </section>
+</main>
+<%- include("partials/footer", { locale, t }) %>

@@ -1,0 +1,30 @@
+<%- include("partials/header", { title: "Homepage slides", adminUser, csrfToken }) %>
+<main class="container admin-main">
+  <div class="admin-title-row">
+    <div><p class="eyebrow eyebrow-dark"><span class="eyebrow-dot"></span> HOMEPAGE</p><h1>Slideshow</h1><p class="muted">Choose the photos and captions shown at the very top of the homepage. Slides appear in order for each language.</p></div>
+    <a class="button button-dark" href="/admin/slides/new">Add a slide <span aria-hidden="true">+</span></a>
+  </div>
+  <% if (notice) { %><p class="notice"><%= notice %></p><% } %>
+  <% if (slides.length) { %>
+    <div class="admin-slide-grid">
+      <% slides.forEach((slide) => { %>
+        <article class="admin-slide-card">
+          <img src="<%= slide.image_url %>" alt="">
+          <div class="admin-slide-body">
+            <div class="admin-slide-topline"><span class="status-pill <%= slide.published ? 'published' : '' %>"><%= slide.published ? "Published" : "Hidden" %></span><span class="slide-locale"><%= slide.locale === "hi" ? "हिन्दी" : "English" %></span><span class="slide-order">#<%= slide.position %></span></div>
+            <h2><%= slide.title %></h2>
+            <p><%= slide.caption || "No caption" %></p>
+            <code><%= slide.image_url %></code>
+            <div class="slide-actions">
+              <a class="button button-outline" href="/admin/slides/<%= slide.id %>/edit">Edit</a>
+              <form method="post" action="/admin/slides/<%= slide.id %>/delete" onsubmit="return confirm('Delete this slide?');"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="button button-danger" type="submit">Delete</button></form>
+            </div>
+          </div>
+        </article>
+      <% }) %>
+    </div>
+  <% } else { %>
+    <div class="admin-panel empty-admin"><p>No slides yet. Add one to start the homepage slideshow.</p><a class="text-link" href="/admin/slides/new">Add a slide →</a></div>
+  <% } %>
+</main>
+<%- include("partials/footer") %>

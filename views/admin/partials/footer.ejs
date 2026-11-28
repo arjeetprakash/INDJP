@@ -1,0 +1,17 @@
+  <% if (adminUser) { %>
+  <dialog class="image-gallery-dialog" data-image-gallery aria-labelledby="gallery-dialog-title">
+    <div class="image-gallery-dialog-header"><div><p class="eyebrow eyebrow-dark">MEDIA LIBRARY</p><h2 id="gallery-dialog-title">Choose an image</h2></div><button class="icon-delete" type="button" data-close-image-gallery aria-label="Close image gallery">×</button></div>
+    <label class="gallery-search-label">Search images<input type="search" data-picker-search placeholder="Search by image name"></label>
+    <form class="picker-upload-form" data-picker-upload enctype="multipart/form-data">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <label class="gallery-file-input">Upload and use image<input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/avif" required></label>
+      <label class="picker-alt-input">Description (optional)<input name="alt_text" maxlength="200" placeholder="Describe this image"></label>
+      <button class="button button-dark" type="submit">Upload</button>
+      <p class="picker-upload-status" data-picker-upload-status role="status"></p>
+    </form>
+    <div class="image-picker-grid" data-picker-grid></div>
+  </dialog>
+  <% } %>
+  <script src="/assets/site.js?v=5" defer></script>
+</body>
+</html>

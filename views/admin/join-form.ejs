@@ -1,0 +1,53 @@
+<%- include("partials/header", { title: "Membership form builder", adminUser, csrfToken }) %>
+<main class="container admin-main">
+  <div class="admin-title-row">
+    <div><p class="eyebrow eyebrow-dark"><span class="eyebrow-dot"></span> MEMBERSHIP</p><h1>Join form builder</h1><p class="muted">Add sections and fields, set which information is required, and control what visitors see on the join form.</p></div>
+    <a class="button button-outline" href="/join" target="_blank" rel="noopener">Preview join form <span aria-hidden="true">↗</span></a>
+  </div>
+  <div class="form-builder-language" aria-label="Form language">
+    <a class="<%= locale === 'hi' ? 'active' : '' %>" href="/admin/join-form?locale=hi">हिन्दी form</a>
+    <a class="<%= locale === 'en' ? 'active' : '' %>" href="/admin/join-form?locale=en">English form</a>
+  </div>
+  <% if (notice) { %><p class="notice">Membership form saved. <a href="/join" target="_blank" rel="noopener">Preview the form</a></p><% } %>
+  <% if (error) { %><p class="form-error" role="alert"><%= error %></p><% } %>
+  <% const definition = definitions[locale]; %>
+  <form class="admin-panel form-builder" method="post" action="/admin/join-form" data-form-builder>
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <input type="hidden" name="locale" value="<%= locale %>">
+    <input type="hidden" name="definition" value="<%= JSON.stringify(definition) %>" data-form-definition>
+    <div class="form-builder-heading"><div><h2><%= locale === "hi" ? "सदस्यता फॉर्म" : "Membership form" %></h2><p class="muted">Add sections to organize the form, then add fields inside each section. Name fields with unique keys using English letters, numbers or underscores.</p></div><button class="button button-outline" type="button" data-add-section>Add section <span aria-hidden="true">＋</span></button></div>
+    <div class="form-builder-sections" data-builder-sections>
+      <% definition.sections.forEach((section) => { %>
+        <section class="builder-section" data-builder-section data-section-id="<%= section.id %>">
+          <div class="builder-section-header">
+            <label>Section title<input data-section-title value="<%= section.title %>" maxlength="120" required></label>
+            <button class="button button-danger" type="button" data-remove-section>Remove section</button>
+          </div>
+          <div class="builder-fields" data-builder-fields>
+            <% section.fields.forEach((field) => { %>
+              <article class="builder-field" data-builder-field>
+                <div class="builder-field-heading"><strong>Form field</strong><button class="icon-delete" type="button" data-remove-field aria-label="Remove field">×</button></div>
+                <div class="builder-field-grid">
+                  <label>Question / label<input data-field-label value="<%= field.label %>" maxlength="120" required></label>
+                  <label>Field key<input data-field-key value="<%= field.key %>" pattern="[a-z][a-z0-9_]{1,39}" maxlength="40" required></label>
+                  <label>Answer type
+                    <select data-field-type>
+                      <% [["text","Short text"],["email","Email"],["tel","Phone"],["textarea","Long text"],["select","Dropdown"]].forEach(([value,label]) => { %>
+                        <option value="<%= value %>" <%= field.type === value ? "selected" : "" %>><%= label %></option>
+                      <% }) %>
+                    </select>
+                  </label>
+                  <label class="builder-required"><input data-field-required type="checkbox" <%= field.required ? "checked" : "" %>><span>Required information</span></label>
+                  <label class="builder-options" data-field-options <%= field.type === "select" ? "" : "hidden" %>>Dropdown options (one per line)<textarea data-field-option-values rows="3"><%= (field.options || []).join("\n") %></textarea></label>
+                </div>
+              </article>
+            <% }) %>
+          </div>
+          <button class="button button-outline builder-add-field" type="button" data-add-field>Add a question <span aria-hidden="true">＋</span></button>
+        </section>
+      <% }) %>
+    </div>
+    <div class="form-builder-footer"><p class="form-note">Visitors must always agree to the privacy notice before submitting. Field answers are stored with each submission.</p><button class="button button-dark" type="submit">Save membership form <span aria-hidden="true">→</span></button></div>
+  </form>
+</main>
+<%- include("partials/footer") %>

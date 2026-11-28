@@ -1,0 +1,47 @@
+<%- include("partials/header", { title: "Media & gallery", adminUser, csrfToken }) %>
+<main class="container admin-main">
+  <div class="admin-title-row">
+    <div><p class="eyebrow eyebrow-dark"><span class="eyebrow-dot"></span> SITE IMAGES</p><h1>Media & gallery</h1><p class="muted">All uploaded and built-in website images in one place. Choose an image directly from any content editor.</p></div>
+    <a class="button button-outline" href="/admin/content">Edit page text <span aria-hidden="true">→</span></a>
+  </div>
+  <% if (notice) { %><p class="notice"><%= notice %></p><% } %>
+  <% if (queryDeleted) { %><p class="notice">Image removed from the gallery.</p><% } %>
+  <section class="admin-panel gallery-upload-panel">
+    <div><h2>Upload an image</h2><p class="muted">Choose an image and it will be optimized and added to your gallery automatically.</p></div>
+    <form class="gallery-upload-form" method="post" action="/admin/media" enctype="multipart/form-data">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <label class="gallery-file-input">Choose image<input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/avif" required></label>
+      <label class="gallery-alt-input">Image description (optional)<input name="alt_text" maxlength="200" placeholder="For example: Party meeting in Patna"></label>
+      <button class="button button-dark" type="submit">Upload to gallery <span aria-hidden="true">↑</span></button>
+    </form>
+    <p class="form-note">JPG, PNG, WebP or AVIF, up to 6 MB. Images are converted to WebP.</p>
+  </section>
+  <div class="gallery-toolbar"><h2>Website images <span class="gallery-count"><%= images.length %></span></h2><label class="gallery-search-label">Search images<input type="search" data-gallery-search placeholder="Search by image name"></label></div>
+  <% if (images.length) { %>
+    <div class="media-gallery-grid" data-media-gallery-grid>
+      <% images.forEach((image) => { %>
+        <article class="media-gallery-card" data-gallery-item data-image-name="<%= image.name.toLowerCase() %>">
+          <div class="media-gallery-image"><img src="<%= image.url %>" alt="<%= image.name %>" loading="lazy"></div>
+          <div class="media-gallery-card-body">
+            <span class="status-pill <%= image.removable ? 'published' : '' %>"><%= image.source %></span>
+            <strong title="<%= image.name %>"><%= image.name %></strong>
+            <code title="<%= image.url %>"><%= image.url %></code>
+            <div class="gallery-card-actions">
+              <button class="button button-outline" type="button" data-copy-image="<%= image.url %>">Copy image path</button>
+              <% if (image.removable) { %>
+                <form method="post" action="/admin/media/<%= image.id %>/delete" onsubmit="return confirm('Remove this image from the gallery? Images currently in use cannot be removed.');">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                  <button class="icon-delete" type="submit" aria-label="Delete <%= image.name %>">×</button>
+                </form>
+              <% } %>
+            </div>
+          </div>
+        </article>
+      <% }) %>
+    </div>
+    <p class="empty-admin" data-gallery-empty hidden>No images match your search.</p>
+  <% } else { %>
+    <div class="admin-panel empty-admin"><p>Your media gallery is empty.</p></div>
+  <% } %>
+</main>
+<%- include("partials/footer") %>

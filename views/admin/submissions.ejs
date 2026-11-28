@@ -1,0 +1,12 @@
+<%- include("partials/header", { title: "Form submissions", adminUser, csrfToken }) %>
+<main class="container admin-main">
+  <div class="admin-title-row"><div><p class="eyebrow eyebrow-dark"><span class="eyebrow-dot"></span> INBOX</p><h1>Form submissions</h1><p class="muted">Membership and contact requests submitted by visitors.</p></div></div>
+  <section class="admin-panel table-panel">
+    <% if (items.length) { %>
+      <div class="table-scroll"><table><thead><tr><th>Type</th><th>Name & contact</th><th>Details</th><th>Received</th><th></th></tr></thead><tbody>
+      <% items.forEach((item) => { const answers = typeof item.answers === "string" ? JSON.parse(item.answers) : (item.answers || []); %><tr><td><span class="status-pill"><%= item.kind === "membership" ? "Membership" : "Contact" %></span><small class="table-slug"><%= item.locale === "hi" ? "हिन्दी" : "English" %></small></td><td><strong><%= item.name || "—" %></strong><% if (item.email) { %><small><a href="mailto:<%= item.email %>"><%= item.email %></a></small><% } %><% if (item.phone) { %><small><%= item.phone %></small><% } %></td><td><% if (answers.length) { %><dl class="submission-answers"><% answers.forEach((answer) => { %><dt><%= answer.label %></dt><dd><%= answer.value %></dd><% }) %></dl><% } else { %><p class="submission-message"><%= item.location || item.message || "—" %></p><% } %></td><td><%= new Date(item.created_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) %></td><td><form method="post" action="/admin/submissions/<%= item.id %>/delete" onsubmit="return confirm('Delete this submission?');"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="table-action" type="submit">Delete</button></form></td></tr><% }) %>
+      </tbody></table></div>
+    <% } else { %><div class="empty-admin"><p>No form submissions received yet.</p></div><% } %>
+  </section>
+</main>
+<%- include("partials/footer") %>

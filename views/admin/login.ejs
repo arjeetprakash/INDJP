@@ -1,0 +1,15 @@
+<%- include("partials/header", { title: "Administrator sign in", adminUser: null, csrfToken }) %>
+<main class="admin-login">
+  <form class="admin-login-card" method="post" action="/admin/login">
+    <span class="admin-login-mark">जन</span>
+    <p class="eyebrow eyebrow-dark"><span class="eyebrow-dot"></span> INDJP</p>
+    <h1>Administrator sign in</h1>
+    <p class="muted">Manage public pages, news, events and submissions.</p>
+    <% if (error) { %><p class="form-error" role="alert"><%= error %></p><% } %>
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <label>Email<input type="email" name="email" autocomplete="username" required maxlength="254"></label>
+    <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
+    <button class="button button-dark full-button" type="submit">Sign in <span aria-hidden="true">→</span></button>
+  </form>
+</main>
+<%- include("partials/footer") %>

@@ -1,0 +1,8 @@
+<div class="image-field-actions">
+  <button class="button button-outline" type="button" data-open-image-gallery data-target="<%= inputId %>">Choose from gallery</button>
+  <a href="/admin/media" target="_blank" rel="noopener">Upload or manage images</a>
+</div>
+<div class="image-field-preview" data-image-preview="<%= inputId %>" <%= imageUrl ? "" : "hidden" %>>
+  <img src="<%= imageUrl || '' %>" alt="">
+  <span>Current image</span>
+</div>
