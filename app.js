@@ -225,6 +225,7 @@ app.get("/news", async (req, res, next) => {
     const items = await find("articles", { locale: req.locale, published: true }, {
       projection: { title: 1, slug: 1, summary: 1, image_url: 1, published_at: 1, created_at: 1 },
       sort: { published_at: -1, created_at: -1 },
+      limit: 50,
     });
     await renderPublic(res, "listing", {
       locale: req.locale,
@@ -268,8 +269,9 @@ app.get("/events", async (req, res, next) => {
       published: true,
       $or: [{ starts_at: null }, { starts_at: { $gte: new Date() } }],
     }, {
-      projection: { title: 1, slug: 1, summary: 1, body: 1, image_url: 1, location: 1, starts_at: 1 },
+      projection: { title: 1, slug: 1, summary: 1, image_url: 1, location: 1, starts_at: 1 },
       sort: { starts_at: 1 },
+      limit: 50,
     });
     items.sort((left, right) => {
       if (!left.starts_at) return right.starts_at ? 1 : 0;
@@ -597,6 +599,7 @@ async function getMediaLibrary() {
   const uploaded = await find("media", {}, {
     projection: { id: 1, filename: 1, alt_text: 1 },
     sort: { created_at: -1 },
+    limit: 100,
   });
   images.push(
     ...uploaded.map((item) => ({
@@ -608,10 +611,10 @@ async function getMediaLibrary() {
     })),
   );
   const references = await Promise.all([
-    find("articles", { image_url: { $ne: "" } }, { projection: { image_url: 1 } }),
-    find("events", { image_url: { $ne: "" } }, { projection: { image_url: 1 } }),
-    find("homepage_slides", { image_url: { $ne: "" } }, { projection: { image_url: 1 } }),
-    find("page_content", {}, { projection: { hero_image: 1, history_image: 1, president_image: 1 } }),
+    find("articles", { image_url: { $ne: "" } }, { projection: { image_url: 1 }, limit: 100 }),
+    find("events", { image_url: { $ne: "" } }, { projection: { image_url: 1 }, limit: 100 }),
+    find("homepage_slides", { image_url: { $ne: "" } }, { projection: { image_url: 1 }, limit: 100 }),
+    find("page_content", {}, { projection: { hero_image: 1, history_image: 1, president_image: 1 }, limit: 10 }),
   ]);
   const referencedUrls = references.flatMap((rows) =>
     rows.flatMap((row) => [row.image_url, row.hero_image, row.history_image, row.president_image].filter(Boolean)),
@@ -903,6 +906,7 @@ app.get("/admin/articles", requireAdmin, async (req, res, next) => {
     const items = await find("articles", {}, {
       projection: { id: 1, locale: 1, title: 1, slug: 1, published: 1, updated_at: 1 },
       sort: { updated_at: -1 },
+      limit: 100,
     });
     res.render("admin/items", { kind: "article", items });
   } catch (error) {
@@ -1018,6 +1022,7 @@ app.get("/admin/events", requireAdmin, async (req, res, next) => {
     const items = await find("events", {}, {
       projection: { id: 1, locale: 1, title: 1, slug: 1, published: 1, updated_at: 1 },
       sort: { updated_at: -1 },
+      limit: 100,
     });
     res.render("admin/items", { kind: "event", items });
   } catch (error) {

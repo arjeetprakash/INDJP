@@ -9,6 +9,7 @@ A bilingual Hindi/English site for indjp.in, built with Node.js, Express, EJS an
 - Admin sign-in, grouped Hindi/English homepage editors, a shared Media & Gallery with image previews and in-place selection, slideshow controls, a bilingual join-form builder for custom sections and required/optional fields, and draft/publish workflows for news and events.
 - Membership and contact forms saved to the admin inbox, including a snapshot of custom membership answers.
 - CSRF protection, secure sessions stored in MongoDB, login/form rate limits, password hashing, output escaping and image re-encoding.
+- MongoDB result sets are capped to keep memory predictable; public news and events show the latest 50, while admin article/event lists and the media gallery show up to 100 recent records.
 - `/health` endpoint for hosting health checks.
 
 ## Run locally

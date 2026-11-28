@@ -1,18 +1,25 @@
-import { PGlite } from "@electric-sql/pglite";
 import bcrypt from "bcryptjs";
 import { MongoClient, ObjectId } from "mongodb";
 import { defaultJoinForm } from "./form-config.js";
 import { defaultPageContent } from "./page-content-defaults.js";
 
 const isLocal = !process.env.MONGODB_URI && process.env.NODE_ENV !== "production";
+const DEFAULT_QUERY_LIMIT = 100;
+const MAX_QUERY_LIMIT = 500;
 
 if (!process.env.MONGODB_URI && !isLocal) {
   throw new Error("MONGODB_URI is required in production.");
 }
 
-const localDatabase = isLocal
-  ? new PGlite(process.env.LOCAL_DATABASE_DIR || "./.local-data")
-  : null;
+let localDatabase = null;
+
+if (isLocal) {
+  const { PGlite } = await import("@electric-sql/pglite");
+
+  localDatabase = new PGlite(
+    process.env.LOCAL_DATABASE_DIR || "./.local-data"
+  );
+}
 let mongoClient;
 let mongoDatabase;
 const createdAtCollections = new Set([
@@ -36,6 +43,10 @@ export const clientPromise = isLocal
   ? null
   : MongoClient.connect(process.env.MONGODB_URI, {
       serverSelectionTimeoutMS: 10000,
+      maxPoolSize: 10,
+      minPoolSize: 0,
+      maxConnecting: 2,
+      maxIdleTimeMS: 30000,
     }).then((client) => {
       mongoClient = client;
       const databaseName = process.env.MONGODB_DB || undefined;
@@ -165,21 +176,25 @@ function localInsertSql(name, document) {
 }
 
 export async function find(name, filter = {}, options = {}) {
+  const requestedLimit = Number.isSafeInteger(options.limit) && options.limit > 0
+    ? options.limit
+    : DEFAULT_QUERY_LIMIT;
+  const limit = Math.min(requestedLimit, MAX_QUERY_LIMIT);
+
   if (!isLocal) {
     await ensureMongoReady();
     const cursor = collection(name).find(normalizeFilter(filter));
     if (options.projection) cursor.project(mongoProjection(options.projection));
     if (options.sort) cursor.sort(mongoSort(options.sort));
-    if (options.limit) cursor.limit(options.limit);
+    cursor.limit(limit);
     return (await cursor.toArray()).map(normalizeDocument);
   }
 
   const values = [];
   const where = buildLocalWhere(filter, values);
   const sort = buildLocalSort(options.sort);
-  const limit = options.limit ? ` LIMIT ${Math.max(1, Math.floor(options.limit))}` : "";
   const result = await localDatabase.query(
-    `SELECT ${localProjection(options.projection)} FROM ${sqlIdentifier(name)}${where ? ` WHERE ${where}` : ""}${sort}${limit}`,
+    `SELECT ${localProjection(options.projection)} FROM ${sqlIdentifier(name)}${where ? ` WHERE ${where}` : ""}${sort} LIMIT ${limit}`,
     values,
   );
   return result.rows;
@@ -326,6 +341,9 @@ async function initializeCollections() {
     collection("events").createIndex({ locale: 1, published: 1, starts_at: 1 }),
     collection("submissions").createIndex({ created_at: -1 }),
     collection("homepage_slides").createIndex({ locale: 1, published: 1, position: 1 }),
+    collection("articles").createIndex({ image_url: 1 }),
+    collection("events").createIndex({ image_url: 1 }),
+    collection("homepage_slides").createIndex({ image_url: 1 }),
   ]);
 }
 
