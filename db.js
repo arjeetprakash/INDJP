@@ -3,12 +3,12 @@ import { MongoClient, ObjectId } from "mongodb";
 import { defaultJoinForm } from "./form-config.js";
 import { defaultPageContent } from "./page-content-defaults.js";
 
-const isLocal = !process.env.MONGODB_URI && process.env.NODE_ENV !== "production";
+const isLocal = !process.env.MONGODB_URI && process.env.NODE_ENV === "development";
 const DEFAULT_QUERY_LIMIT = 100;
 const MAX_QUERY_LIMIT = 500;
 
 if (!process.env.MONGODB_URI && !isLocal) {
-  throw new Error("MONGODB_URI is required in production.");
+  throw new Error("MONGODB_URI is required unless NODE_ENV=development for local preview.");
 }
 
 let localDatabase = null;

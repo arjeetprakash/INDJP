@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -33,4 +34,21 @@ test("find bounds default result sets and honors smaller requested limits", asyn
 
   assert.equal((await database.find("articles", { locale: "en" })).length, 100);
   assert.equal((await database.find("articles", { locale: "en" }, { limit: 25 })).length, 25);
+});
+
+test("missing Atlas configuration fails before loading the local preview database", () => {
+  const env = { ...process.env };
+  delete env.NODE_ENV;
+  delete env.MONGODB_URI;
+  delete env.LOCAL_DATABASE_DIR;
+
+  const result = spawnSync(
+    process.execPath,
+    ["--input-type=module", "--eval", "import('./db.js')"],
+    { cwd: process.cwd(), env, encoding: "utf8" },
+  );
+
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /MONGODB_URI is required unless NODE_ENV=development/);
+  assert.doesNotMatch(result.stderr, /@electric-sql\/pglite/);
 });

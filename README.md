@@ -14,7 +14,7 @@ A bilingual Hindi/English site for indjp.in, built with Node.js, Express, EJS an
 
 ## Run locally
 
-Requirements: Node.js 20.19+. Local preview uses an embedded PostgreSQL-compatible database and does not require Atlas credentials. Production uses MongoDB Atlas.
+Requirements: Node.js 24.x. Local preview uses an embedded PostgreSQL-compatible database and does not require Atlas credentials. Production uses MongoDB Atlas.
 
 1. Install dependencies and start:
 
@@ -24,7 +24,7 @@ Requirements: Node.js 20.19+. Local preview uses an embedded PostgreSQL-compatib
 
 On first run, the development command creates a private `.env` file with a random admin password and stores preview data in `.local-data`. The initial Hindi/English page content, join forms and database schema are created automatically. The homepage copy, commitments, ideology and slogans can be updated under **Page text**. Use **Join form** to add bilingual sections and fields, set answer types, and mark fields required or optional; consent to the privacy notice remains required. Choose images from **Media & gallery**, where uploaded and built-in site images are available to reuse. Commitment cards use one `heading|description` pair per line; principles and slogans use one line each. Keep the printed admin password private; it is also saved in `.env`. Visit `http://localhost:3000/admin/login`.
 
-The local embedded database and in-memory sessions are for preview only. Production requires `NODE_ENV=production`, `MONGODB_URI`, and optionally `MONGODB_DB`. Application data and sessions are stored in MongoDB Atlas. Existing local preview data is not automatically transferred to Atlas; MongoDB starts with the existing default site content. Export and migrate any separately hosted PostgreSQL data before switching a live site.
+The local embedded database and in-memory sessions are for preview only. Local preview explicitly sets `NODE_ENV=development`. Production requires `NODE_ENV=production`, `MONGODB_URI`, and optionally `MONGODB_DB`; without Atlas credentials the app fails fast instead of loading the memory-intensive local database. Application data and sessions are stored in MongoDB Atlas. Existing local preview data is not automatically transferred to Atlas; MongoDB starts with the existing default site content. Export and migrate any separately hosted PostgreSQL data before switching a live site.
 
 To rotate an existing admin password, change `ADMIN_EMAIL` and `ADMIN_PASSWORD` in the environment and run `npm run admin:reset` against the same database. Do not commit `.env` or paste secrets into chat.
 
