@@ -1,6 +1,6 @@
 import "dotenv/config";
 import bcrypt from "bcryptjs";
-import { pool } from "../db.js";
+import { closeDatabase, findOne, insertOne, updateOne } from "../db.js";
 
 const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
 const password = process.env.ADMIN_PASSWORD;
@@ -11,12 +11,13 @@ if (!email || !password || password.length < 14) {
 
 try {
   const passwordHash = await bcrypt.hash(password, 12);
-  await pool.query(
-    `INSERT INTO admins (email, password_hash) VALUES ($1, $2)
-     ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash`,
-    [email, passwordHash],
-  );
+  const admin = await findOne("admins", { email });
+  if (admin) {
+    await updateOne("admins", { id: admin.id }, { $set: { password_hash: passwordHash } });
+  } else {
+    await insertOne("admins", { email, password_hash: passwordHash });
+  }
   console.info(`Administrator credentials updated for ${email}.`);
 } finally {
-  await pool.end();
+  await closeDatabase();
 }

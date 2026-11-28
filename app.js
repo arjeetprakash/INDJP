@@ -7,19 +7,29 @@ import bcrypt from "bcryptjs";
 import cookieParser from "cookie-parser";
 import express from "express";
 import session from "express-session";
-import connectPgSimple from "connect-pg-simple";
+import MongoStore from "connect-mongo";
 import rateLimit from "express-rate-limit";
 import helmet from "helmet";
 import multer from "multer";
 import sharp from "sharp";
-import { initializeDatabase, isLocalDatabase, pool } from "./db.js";
+import {
+  clientPromise,
+  countDocuments,
+  deleteOne,
+  find,
+  findOne,
+  initializeDatabase,
+  insertOne,
+  isDuplicateKeyError,
+  isLocalDatabase,
+  updateOne,
+} from "./db.js";
 import { getLocale, locales } from "./locales.js";
 import { cleanText, parseEventDate, safeImageUrl, slugify } from "./content-utils.js";
 import { defaultJoinForm, validateJoinFormDefinition } from "./form-config.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
-const PgSession = connectPgSimple(session);
 const uploadDir = path.resolve(process.env.UPLOAD_DIR || path.join(__dirname, "uploads"));
 const port = Number(process.env.PORT || 3000);
 const allowedLocales = new Set(["hi", "en"]);
@@ -52,7 +62,11 @@ app.use(express.urlencoded({ extended: false, limit: "30kb" }));
 app.use(cookieParser());
 const sessionStore = isLocalDatabase
   ? new session.MemoryStore()
-  : new PgSession({ pool, tableName: "user_sessions", createTableIfMissing: true });
+  : MongoStore.create({
+      clientPromise,
+      collectionName: "user_sessions",
+      ...(process.env.MONGODB_DB ? { dbName: process.env.MONGODB_DB } : {}),
+    });
 
 app.use(
   session({
@@ -131,8 +145,7 @@ function hasValidImageUrl(value) {
 }
 
 async function getPageContent(locale) {
-  const result = await pool.query("SELECT * FROM page_content WHERE locale = $1", [locale]);
-  return result.rows[0];
+  return findOne("page_content", { locale });
 }
 
 async function renderPublic(res, view, data = {}) {
@@ -152,17 +165,15 @@ app.get("/", async (req, res, next) => {
   try {
     const [page, slides] = await Promise.all([
       getPageContent(req.locale),
-      pool.query(
-        `SELECT id, title, caption, image_url, image_fit
-         FROM homepage_slides WHERE locale=$1 AND published=TRUE
-         ORDER BY position ASC, id ASC`,
-        [req.locale],
-      ),
+      find("homepage_slides", { locale: req.locale, published: true }, {
+        projection: { id: 1, title: 1, caption: 1, image_url: 1, image_fit: 1 },
+        sort: { position: 1, id: 1 },
+      }),
     ]);
     await renderPublic(res, "home", {
       locale: req.locale,
       page,
-      slides: slides.rows,
+      slides,
       title: page.hero_title,
     });
   } catch (error) {
@@ -198,11 +209,8 @@ app.get("/language/:locale", async (req, res, next) => {
       if (slug) {
         try {
           const table = detailRoute[1] === "news" ? "articles" : "events";
-          const result = await pool.query(
-            `SELECT 1 FROM ${table} WHERE locale=$1 AND slug=$2 AND published=TRUE`,
-            [locale, slug],
-          );
-          if (!result.rowCount) destination = `/${detailRoute[1]}`;
+          const result = await findOne(table, { locale, slug, published: true });
+          if (!result) destination = `/${detailRoute[1]}`;
         } catch (error) {
           return next(error);
         }
@@ -214,16 +222,14 @@ app.get("/language/:locale", async (req, res, next) => {
 
 app.get("/news", async (req, res, next) => {
   try {
-    const result = await pool.query(
-      `SELECT title, slug, summary, image_url, published_at
-       FROM articles WHERE locale = $1 AND published = TRUE
-       ORDER BY COALESCE(published_at, created_at) DESC`,
-      [req.locale],
-    );
+    const items = await find("articles", { locale: req.locale, published: true }, {
+      projection: { title: 1, slug: 1, summary: 1, image_url: 1, published_at: 1, created_at: 1 },
+      sort: { published_at: -1, created_at: -1 },
+    });
     await renderPublic(res, "listing", {
       locale: req.locale,
       title: locales[req.locale].latestNews,
-      items: result.rows,
+      items,
       itemType: "news",
     });
   } catch (error) {
@@ -233,12 +239,12 @@ app.get("/news", async (req, res, next) => {
 
 app.get("/news/:slug", async (req, res, next) => {
   try {
-    const result = await pool.query(
-      `SELECT title, slug, summary, body, image_url, published_at
-       FROM articles WHERE locale = $1 AND slug = $2 AND published = TRUE`,
-      [req.locale, cleanText(req.params.slug, 120)],
-    );
-    if (!result.rowCount) return res.status(404).render("error", {
+    const item = await findOne("articles", {
+      locale: req.locale,
+      slug: cleanText(req.params.slug, 120),
+      published: true,
+    }, { projection: { title: 1, slug: 1, summary: 1, body: 1, image_url: 1, published_at: 1 } });
+    if (!item) return res.status(404).render("error", {
       title: locales[req.locale].notFound,
       message: locales[req.locale].notFound,
       locale: req.locale,
@@ -246,8 +252,8 @@ app.get("/news/:slug", async (req, res, next) => {
     });
     await renderPublic(res, "article", {
       locale: req.locale,
-      title: result.rows[0].title,
-      item: result.rows[0],
+      title: item.title,
+      item,
       itemType: "news",
     });
   } catch (error) {
@@ -257,17 +263,23 @@ app.get("/news/:slug", async (req, res, next) => {
 
 app.get("/events", async (req, res, next) => {
   try {
-    const result = await pool.query(
-      `SELECT title, slug, summary, body, image_url, location, starts_at
-       FROM events WHERE locale = $1 AND published = TRUE
-         AND (starts_at IS NULL OR starts_at >= NOW())
-       ORDER BY starts_at ASC NULLS LAST`,
-      [req.locale],
-    );
+    const items = await find("events", {
+      locale: req.locale,
+      published: true,
+      $or: [{ starts_at: null }, { starts_at: { $gte: new Date() } }],
+    }, {
+      projection: { title: 1, slug: 1, summary: 1, body: 1, image_url: 1, location: 1, starts_at: 1 },
+      sort: { starts_at: 1 },
+    });
+    items.sort((left, right) => {
+      if (!left.starts_at) return right.starts_at ? 1 : 0;
+      if (!right.starts_at) return -1;
+      return new Date(left.starts_at) - new Date(right.starts_at);
+    });
     await renderPublic(res, "listing", {
       locale: req.locale,
       title: locales[req.locale].upcomingEvents,
-      items: result.rows,
+      items,
       itemType: "events",
     });
   } catch (error) {
@@ -277,12 +289,12 @@ app.get("/events", async (req, res, next) => {
 
 app.get("/events/:slug", async (req, res, next) => {
   try {
-    const result = await pool.query(
-      `SELECT title, slug, summary, body, image_url, location, starts_at
-       FROM events WHERE locale = $1 AND slug = $2 AND published = TRUE`,
-      [req.locale, cleanText(req.params.slug, 120)],
-    );
-    if (!result.rowCount) return res.status(404).render("error", {
+    const item = await findOne("events", {
+      locale: req.locale,
+      slug: cleanText(req.params.slug, 120),
+      published: true,
+    }, { projection: { title: 1, slug: 1, summary: 1, body: 1, image_url: 1, location: 1, starts_at: 1 } });
+    if (!item) return res.status(404).render("error", {
       title: locales[req.locale].notFound,
       message: locales[req.locale].notFound,
       locale: req.locale,
@@ -290,8 +302,8 @@ app.get("/events/:slug", async (req, res, next) => {
     });
     await renderPublic(res, "article", {
       locale: req.locale,
-      title: result.rows[0].title,
-      item: result.rows[0],
+      title: item.title,
+      item,
       itemType: "events",
     });
   } catch (error) {
@@ -301,16 +313,13 @@ app.get("/events/:slug", async (req, res, next) => {
 
 app.get("/join", async (req, res, next) => {
   try {
-    const formResult = await pool.query(
-      "SELECT definition FROM join_form_config WHERE locale=$1",
-      [req.locale],
-    );
+    const formConfig = await findOne("join_form_config", { locale: req.locale });
     await renderPublic(res, "form", {
       locale: req.locale,
       title: locales[req.locale].join,
       formType: "membership",
       intro: locales[req.locale].membershipIntro,
-      definition: formResult.rows[0]?.definition || defaultJoinForm(req.locale),
+      definition: formConfig?.definition || defaultJoinForm(req.locale),
       formValues: {},
       error: null,
     });
@@ -360,11 +369,8 @@ app.post(["/join", "/contact"], submissionLimiter, csrfProtection, async (req, r
     let answers = [];
     let invalid = false;
     if (kind === "membership") {
-      const formResult = await pool.query(
-        "SELECT definition FROM join_form_config WHERE locale=$1",
-        [req.locale],
-      );
-      definition = formResult.rows[0]?.definition || defaultJoinForm(req.locale);
+      const formConfig = await findOne("join_form_config", { locale: req.locale });
+      definition = formConfig?.definition || defaultJoinForm(req.locale);
       for (const section of definition.sections) {
         for (const field of section.fields) {
           const limit = field.type === "textarea" ? 3000 : 500;
@@ -415,21 +421,17 @@ app.post(["/join", "/contact"], submissionLimiter, csrfProtection, async (req, r
         page: await getPageContent(req.locale),
       });
     }
-    await pool.query(
-      `INSERT INTO submissions
-       (kind, locale, name, email, phone, location, message, answers, consent_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, NOW())`,
-      [
-        kind,
-        req.locale,
-        values.name || "",
-        values.email || "",
-        values.phone || "",
-        values.location || "",
-        values.message || "",
-        JSON.stringify(answers),
-      ],
-    );
+    await insertOne("submissions", {
+      kind,
+      locale: req.locale,
+      name: values.name || "",
+      email: values.email || "",
+      phone: values.phone || "",
+      location: values.location || "",
+      message: values.message || "",
+      answers,
+      consent_at: new Date(),
+    });
     await renderPublic(res, "success", {
       locale: req.locale,
       title: locales[req.locale][kind === "membership" ? "join" : "contact"],
@@ -442,12 +444,8 @@ app.post(["/join", "/contact"], submissionLimiter, csrfProtection, async (req, r
 app.get("/admin", requireAdmin, (req, res) => res.redirect("/admin/dashboard"));
 
 async function getJoinFormDefinitions() {
-  const result = await pool.query(
-    "SELECT locale, definition FROM join_form_config ORDER BY locale",
-  );
-  const definitions = Object.fromEntries(
-    result.rows.map((row) => [row.locale, row.definition]),
-  );
+  const rows = await find("join_form_config", {}, { sort: { locale: 1 } });
+  const definitions = Object.fromEntries(rows.map((row) => [row.locale, row.definition]));
   return {
     hi: definitions.hi || defaultJoinForm("hi"),
     en: definitions.en || defaultJoinForm("en"),
@@ -494,13 +492,7 @@ app.post("/admin/join-form", requireAdmin, csrfProtection, async (req, res, next
     });
   }
   try {
-    await pool.query(
-      `INSERT INTO join_form_config (locale, definition, updated_at)
-       VALUES ($1, $2::jsonb, NOW())
-       ON CONFLICT (locale) DO UPDATE
-       SET definition=EXCLUDED.definition, updated_at=NOW()`,
-      [locale, JSON.stringify(definition)],
-    );
+    await updateOne("join_form_config", { locale }, { $set: { definition } }, { upsert: true });
     res.redirect(`/admin/join-form?saved=1&locale=${locale}`);
   } catch (databaseError) {
     next(databaseError);
@@ -524,11 +516,13 @@ app.post(
   async (req, res, next) => {
     try {
       const email = cleanText(req.body.email, 254).toLowerCase();
-      const result = await pool.query("SELECT id, email, password_hash FROM admins WHERE email = $1", [email]);
-      const valid = result.rowCount
-        ? await bcrypt.compare(String(req.body.password || ""), result.rows[0].password_hash)
+      const admin = await findOne("admins", { email }, {
+        projection: { email: 1, password_hash: 1 },
+      });
+      const valid = admin
+        ? await bcrypt.compare(String(req.body.password || ""), admin.password_hash)
         : await bcrypt.compare(String(req.body.password || ""), "$2a$12$invalidinvalidinvalidinvalidinvalidinvalidinvalidinvalid");
-      if (!valid || !result.rowCount) {
+      if (!valid || !admin) {
         return res.status(401).render("admin/login", {
           error: "Email or password is incorrect.",
         });
@@ -536,7 +530,7 @@ app.post(
       await new Promise((resolve, reject) =>
         req.session.regenerate((error) => (error ? reject(error) : resolve())),
       );
-      req.session.adminUser = { id: result.rows[0].id, email: result.rows[0].email };
+      req.session.adminUser = { id: admin.id, email: admin.email };
       req.session.csrfToken = crypto.randomBytes(32).toString("hex");
       res.redirect("/admin/dashboard");
     } catch (error) {
@@ -556,19 +550,19 @@ app.post("/admin/logout", requireAdmin, csrfProtection, (req, res, next) => {
 app.get("/admin/dashboard", requireAdmin, async (req, res, next) => {
   try {
     const [articles, events, submissions, media, slides] = await Promise.all([
-      pool.query("SELECT COUNT(*)::int AS count FROM articles"),
-      pool.query("SELECT COUNT(*)::int AS count FROM events"),
-      pool.query("SELECT COUNT(*)::int AS count FROM submissions"),
-      pool.query("SELECT COUNT(*)::int AS count FROM media"),
-      pool.query("SELECT COUNT(*)::int AS count FROM homepage_slides"),
+      countDocuments("articles"),
+      countDocuments("events"),
+      countDocuments("submissions"),
+      countDocuments("media"),
+      countDocuments("homepage_slides"),
     ]);
     res.render("admin/dashboard", {
       counts: {
-        articles: articles.rows[0].count,
-        events: events.rows[0].count,
-        submissions: submissions.rows[0].count,
-        media: media.rows[0].count,
-        slides: slides.rows[0].count,
+        articles,
+        events,
+        submissions,
+        media,
+        slides,
       },
     });
   } catch (error) {
@@ -578,9 +572,9 @@ app.get("/admin/dashboard", requireAdmin, async (req, res, next) => {
 
 app.get("/admin/content", requireAdmin, async (req, res, next) => {
   try {
-    const result = await pool.query("SELECT * FROM page_content ORDER BY locale");
+    const pages = await find("page_content", {}, { sort: { locale: 1 } });
     res.render("admin/content", {
-      pages: result.rows,
+      pages,
       notice: null,
       querySaved: req.query.saved === "1",
     });
@@ -600,11 +594,12 @@ async function getMediaLibrary() {
       source: "Site image",
       removable: false,
     }));
-  const uploaded = await pool.query(
-    "SELECT id, filename, alt_text FROM media ORDER BY created_at DESC",
-  );
+  const uploaded = await find("media", {}, {
+    projection: { id: 1, filename: 1, alt_text: 1 },
+    sort: { created_at: -1 },
+  });
   images.push(
-    ...uploaded.rows.map((item) => ({
+    ...uploaded.map((item) => ({
       id: item.id,
       url: `/media/${encodeURIComponent(item.filename)}`,
       name: item.alt_text || item.filename,
@@ -612,16 +607,17 @@ async function getMediaLibrary() {
       removable: true,
     })),
   );
-  const referenced = await pool.query(`
-    SELECT image_url AS url FROM articles WHERE image_url <> ''
-    UNION SELECT image_url FROM events WHERE image_url <> ''
-    UNION SELECT image_url FROM homepage_slides WHERE image_url <> ''
-    UNION SELECT hero_image FROM page_content WHERE hero_image <> ''
-    UNION SELECT history_image FROM page_content WHERE history_image <> ''
-    UNION SELECT president_image FROM page_content WHERE president_image <> ''
-  `);
+  const references = await Promise.all([
+    find("articles", { image_url: { $ne: "" } }, { projection: { image_url: 1 } }),
+    find("events", { image_url: { $ne: "" } }, { projection: { image_url: 1 } }),
+    find("homepage_slides", { image_url: { $ne: "" } }, { projection: { image_url: 1 } }),
+    find("page_content", {}, { projection: { hero_image: 1, history_image: 1, president_image: 1 } }),
+  ]);
+  const referencedUrls = references.flatMap((rows) =>
+    rows.flatMap((row) => [row.image_url, row.hero_image, row.history_image, row.president_image].filter(Boolean)),
+  );
   const knownUrls = new Set(images.map((image) => image.url));
-  for (const { url } of referenced.rows) {
+  for (const url of referencedUrls) {
     if (knownUrls.has(url)) continue;
     images.push({
       url,
@@ -656,11 +652,9 @@ app.get("/admin/media/library", requireAdmin, async (_req, res, next) => {
 
 app.get("/admin/slides", requireAdmin, async (req, res, next) => {
   try {
-    const result = await pool.query(
-      `SELECT * FROM homepage_slides ORDER BY locale, position ASC, id ASC`,
-    );
+    const slides = await find("homepage_slides", {}, { sort: { locale: 1, position: 1, id: 1 } });
     res.render("admin/slides", {
-      slides: result.rows,
+      slides,
       notice: req.query.saved === "1" ? "Homepage slideshow updated." : null,
     });
   } catch (error) {
@@ -674,9 +668,9 @@ app.get("/admin/slides/new", requireAdmin, (_req, res) => {
 
 app.get("/admin/slides/:id/edit", requireAdmin, async (req, res, next) => {
   try {
-    const result = await pool.query("SELECT * FROM homepage_slides WHERE id=$1", [req.params.id]);
-    if (!result.rowCount) return res.sendStatus(404);
-    res.render("admin/slide-form", { slide: result.rows[0], error: null });
+    const slide = await findOne("homepage_slides", { id: req.params.id });
+    if (!slide) return res.sendStatus(404);
+    res.render("admin/slide-form", { slide, error: null });
   } catch (error) {
     next(error);
   }
@@ -719,20 +713,15 @@ app.post("/admin/slides", requireAdmin, csrfProtection, async (req, res, next) =
     });
   }
   try {
-    await pool.query(
-      `INSERT INTO homepage_slides
-       (locale,title,caption,image_url,image_fit,position,published)
-       VALUES ($1,$2,$3,$4,$5,$6,$7)`,
-      [
-        values.locale,
-        values.title,
-        values.caption,
-        values.image_url,
-        values.image_fit,
-        values.position,
-        values.published,
-      ],
-    );
+    await insertOne("homepage_slides", {
+      locale: values.locale,
+      title: values.title,
+      caption: values.caption,
+      image_url: values.image_url,
+      image_fit: values.image_fit,
+      position: values.position,
+      published: values.published,
+    });
     res.redirect("/admin/slides?saved=1");
   } catch (error) {
     next(error);
@@ -748,22 +737,8 @@ app.post("/admin/slides/:id", requireAdmin, csrfProtection, async (req, res, nex
     });
   }
   try {
-    const result = await pool.query(
-      `UPDATE homepage_slides SET
-       locale=$2,title=$3,caption=$4,image_url=$5,image_fit=$6,position=$7,
-       published=$8,updated_at=NOW() WHERE id=$1`,
-      [
-        req.params.id,
-        values.locale,
-        values.title,
-        values.caption,
-        values.image_url,
-        values.image_fit,
-        values.position,
-        values.published,
-      ],
-    );
-    if (!result.rowCount) return res.sendStatus(404);
+    const result = await updateOne("homepage_slides", { id: req.params.id }, { $set: values });
+    if (!result.matchedCount) return res.sendStatus(404);
     res.redirect("/admin/slides?saved=1");
   } catch (error) {
     next(error);
@@ -772,7 +747,7 @@ app.post("/admin/slides/:id", requireAdmin, csrfProtection, async (req, res, nex
 
 app.post("/admin/slides/:id/delete", requireAdmin, csrfProtection, async (req, res, next) => {
   try {
-    await pool.query("DELETE FROM homepage_slides WHERE id=$1", [req.params.id]);
+    await deleteOne("homepage_slides", { id: req.params.id });
     res.redirect("/admin/slides?saved=1");
   } catch (error) {
     next(error);
@@ -813,12 +788,12 @@ app.post("/admin/content", requireAdmin, csrfProtection, async (req, res, next) 
       invalidImages.length
     ) {
       return res.status(400).render("admin/content", {
-        pages: (await pool.query("SELECT * FROM page_content ORDER BY locale")).rows.map((page) =>
+        pages: (await find("page_content", {}, { sort: { locale: 1 } })).map((page) =>
           page.locale === locale
             ? { ...page, ...values, hero_image: heroImageInput }
             : page,
         ),
-        media: (await pool.query("SELECT id, filename, alt_text FROM media ORDER BY created_at DESC LIMIT 100")).rows,
+        media: await find("media", {}, { projection: { id: 1, filename: 1, alt_text: 1 }, sort: { created_at: -1 }, limit: 100 }),
         notice: invalidImages.length
           ? `Use a valid local media path or HTTPS image URL for: ${invalidImages.join(", ")}.`
           : "Please complete all text fields.",
@@ -827,16 +802,7 @@ app.post("/admin/content", requireAdmin, csrfProtection, async (req, res, next) 
         queryDeleted: false,
       });
     }
-    await pool.query(
-      `UPDATE page_content SET
-       hero_title=$2, hero_text=$3, hero_cta=$4, hero_image=$5, history_image=$6,
-       about_title=$7, about_text=$8, commitments_text=$9, ideology_text=$10,
-       message_text=$11, history_title=$12, history_text=$13,
-       join_title=$14, join_text=$15, president_title=$16, president_image=$17,
-       president_text=$18, updated_at=NOW()
-       WHERE locale=$1`,
-      [locale, ...Object.values(values)],
-    );
+    await updateOne("page_content", { locale }, { $set: values });
     res.redirect("/admin/content?saved=1");
   } catch (error) {
     next(error);
@@ -874,11 +840,10 @@ async function storeUploadedImage(file, altText) {
     .webp({ quality: 84 })
     .toBuffer();
   await fs.writeFile(path.join(uploadDir, filename), output, { flag: "wx" });
-  const result = await pool.query(
-    "INSERT INTO media (filename, alt_text) VALUES ($1, $2) RETURNING id, filename, alt_text",
-    [filename, cleanText(altText, 200)],
-  );
-  const image = result.rows[0];
+  const image = await insertOne("media", {
+    filename,
+    alt_text: cleanText(altText, 200),
+  });
   return {
     id: image.id,
     url: `/media/${encodeURIComponent(image.filename)}`,
@@ -906,20 +871,18 @@ app.post(
 
 app.post("/admin/media/:id/delete", requireAdmin, csrfProtection, async (req, res, next) => {
   try {
-    const result = await pool.query("SELECT filename FROM media WHERE id=$1", [req.params.id]);
-    if (!result.rowCount) return res.redirect("/admin/media");
-    const imageUrl = `/media/${result.rows[0].filename}`;
-    const references = await pool.query(
-      `SELECT
-        EXISTS (SELECT 1 FROM page_content WHERE hero_image=$1)
-        OR EXISTS (SELECT 1 FROM page_content WHERE history_image=$1)
-        OR EXISTS (SELECT 1 FROM page_content WHERE president_image=$1)
-        OR EXISTS (SELECT 1 FROM articles WHERE image_url=$1)
-        OR EXISTS (SELECT 1 FROM events WHERE image_url=$1)
-        OR EXISTS (SELECT 1 FROM homepage_slides WHERE image_url=$1) AS in_use`,
-      [imageUrl],
-    );
-    if (references.rows[0].in_use) {
+    const image = await findOne("media", { id: req.params.id });
+    if (!image) return res.redirect("/admin/media");
+    const imageUrl = `/media/${image.filename}`;
+    const references = await Promise.all([
+      findOne("page_content", {
+        $or: [{ hero_image: imageUrl }, { history_image: imageUrl }, { president_image: imageUrl }],
+      }),
+      findOne("articles", { image_url: imageUrl }),
+      findOne("events", { image_url: imageUrl }),
+      findOne("homepage_slides", { image_url: imageUrl }),
+    ]);
+    if (references.some(Boolean)) {
       return res.status(409).render("error", {
         title: "Image is in use",
         message: "Remove this image from homepage, news and event content before deleting it.",
@@ -927,8 +890,8 @@ app.post("/admin/media/:id/delete", requireAdmin, csrfProtection, async (req, re
         t: locales[req.locale],
       });
     }
-    await pool.query("DELETE FROM media WHERE id=$1", [req.params.id]);
-    await fs.rm(path.join(uploadDir, result.rows[0].filename), { force: true });
+    await deleteOne("media", { id: req.params.id });
+    await fs.rm(path.join(uploadDir, image.filename), { force: true });
     res.redirect("/admin/media?deleted=1");
   } catch (error) {
     next(error);
@@ -937,10 +900,11 @@ app.post("/admin/media/:id/delete", requireAdmin, csrfProtection, async (req, re
 
 app.get("/admin/articles", requireAdmin, async (req, res, next) => {
   try {
-    const result = await pool.query(
-      "SELECT id, locale, title, slug, published, updated_at FROM articles ORDER BY updated_at DESC",
-    );
-    res.render("admin/items", { kind: "article", items: result.rows });
+    const items = await find("articles", {}, {
+      projection: { id: 1, locale: 1, title: 1, slug: 1, published: 1, updated_at: 1 },
+      sort: { updated_at: -1 },
+    });
+    res.render("admin/items", { kind: "article", items });
   } catch (error) {
     next(error);
   }
@@ -952,9 +916,9 @@ app.get("/admin/articles/new", requireAdmin, (_req, res) => {
 
 app.get("/admin/articles/:id/edit", requireAdmin, async (req, res, next) => {
   try {
-    const result = await pool.query("SELECT * FROM articles WHERE id=$1", [req.params.id]);
-    if (!result.rowCount) return res.sendStatus(404);
-    res.render("admin/item-form", { kind: "article", item: result.rows[0], error: null });
+    const item = await findOne("articles", { id: req.params.id });
+    if (!item) return res.sendStatus(404);
+    res.render("admin/item-form", { kind: "article", item, error: null });
   } catch (error) {
     next(error);
   }
@@ -976,22 +940,19 @@ app.post("/admin/articles", requireAdmin, csrfProtection, async (req, res, next)
       });
     }
     const published = req.body.published === "on";
-    await pool.query(
-      `INSERT INTO articles (locale,title,slug,summary,body,image_url,published,published_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,CASE WHEN $7 THEN NOW() ELSE NULL END)`,
-      [
-        locale,
-        title,
-        slugify(req.body.slug || title),
-        cleanText(req.body.summary, 500),
-        body,
-        imageUrl,
-        published,
-      ],
-    );
+    await insertOne("articles", {
+      locale,
+      title,
+      slug: slugify(req.body.slug || title),
+      summary: cleanText(req.body.summary, 500),
+      body,
+      image_url: imageUrl,
+      published,
+      published_at: published ? new Date() : null,
+    });
     res.redirect("/admin/articles");
   } catch (error) {
-    if (error.code === "23505") {
+    if (isDuplicateKeyError(error)) {
       return res.status(409).render("admin/item-form", {
         kind: "article",
         item: req.body,
@@ -1018,24 +979,21 @@ app.post("/admin/articles/:id", requireAdmin, csrfProtection, async (req, res, n
       });
     }
     const published = req.body.published === "on";
-    await pool.query(
-      `UPDATE articles SET locale=$2,title=$3,slug=$4,summary=$5,body=$6,image_url=$7,
-       published=$8,published_at=CASE WHEN $8 THEN COALESCE(published_at,NOW()) ELSE NULL END,
-       updated_at=NOW() WHERE id=$1`,
-      [
-        req.params.id,
-        locale,
-        title,
-        slugify(req.body.slug || title),
-        cleanText(req.body.summary, 500),
-        body,
-        imageUrl,
-        published,
-      ],
-    );
+    const current = await findOne("articles", { id: req.params.id });
+    if (!current) return res.sendStatus(404);
+    await updateOne("articles", { id: req.params.id }, { $set: {
+      locale,
+      title,
+      slug: slugify(req.body.slug || title),
+      summary: cleanText(req.body.summary, 500),
+      body,
+      image_url: imageUrl,
+      published,
+      published_at: published ? current.published_at || new Date() : null,
+    } });
     res.redirect("/admin/articles");
   } catch (error) {
-    if (error.code === "23505") {
+    if (isDuplicateKeyError(error)) {
       return res.status(409).render("admin/item-form", {
         kind: "article",
         item: { ...req.body, id: req.params.id },
@@ -1048,7 +1006,7 @@ app.post("/admin/articles/:id", requireAdmin, csrfProtection, async (req, res, n
 
 app.post("/admin/articles/:id/delete", requireAdmin, csrfProtection, async (req, res, next) => {
   try {
-    await pool.query("DELETE FROM articles WHERE id=$1", [req.params.id]);
+    await deleteOne("articles", { id: req.params.id });
     res.redirect("/admin/articles");
   } catch (error) {
     next(error);
@@ -1057,10 +1015,11 @@ app.post("/admin/articles/:id/delete", requireAdmin, csrfProtection, async (req,
 
 app.get("/admin/events", requireAdmin, async (req, res, next) => {
   try {
-    const result = await pool.query(
-      "SELECT id, locale, title, slug, published, updated_at FROM events ORDER BY updated_at DESC",
-    );
-    res.render("admin/items", { kind: "event", items: result.rows });
+    const items = await find("events", {}, {
+      projection: { id: 1, locale: 1, title: 1, slug: 1, published: 1, updated_at: 1 },
+      sort: { updated_at: -1 },
+    });
+    res.render("admin/items", { kind: "event", items });
   } catch (error) {
     next(error);
   }
@@ -1072,9 +1031,9 @@ app.get("/admin/events/new", requireAdmin, (_req, res) => {
 
 app.get("/admin/events/:id/edit", requireAdmin, async (req, res, next) => {
   try {
-    const result = await pool.query("SELECT * FROM events WHERE id=$1", [req.params.id]);
-    if (!result.rowCount) return res.sendStatus(404);
-    res.render("admin/item-form", { kind: "event", item: result.rows[0], error: null });
+    const item = await findOne("events", { id: req.params.id });
+    if (!item) return res.sendStatus(404);
+    res.render("admin/item-form", { kind: "event", item, error: null });
   } catch (error) {
     next(error);
   }
@@ -1103,24 +1062,20 @@ app.post("/admin/events", requireAdmin, csrfProtection, async (req, res, next) =
           : "Use a valid local media path or HTTPS image URL.",
       });
     }
-    await pool.query(
-      `INSERT INTO events (locale,title,slug,summary,body,location,starts_at,image_url,published)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-      [
-        locale,
-        title,
-        slugify(req.body.slug || title),
-        cleanText(req.body.summary, 500),
-        body,
-        cleanText(req.body.location, 180),
-        startsAt,
-        imageUrl,
-        req.body.published === "on",
-      ],
-    );
+    await insertOne("events", {
+      locale,
+      title,
+      slug: slugify(req.body.slug || title),
+      summary: cleanText(req.body.summary, 500),
+      body,
+      location: cleanText(req.body.location, 180),
+      starts_at: startsAt,
+      image_url: imageUrl,
+      published: req.body.published === "on",
+    });
     res.redirect("/admin/events");
   } catch (error) {
-    if (error.code === "23505") {
+    if (isDuplicateKeyError(error)) {
       return res.status(409).render("admin/item-form", {
         kind: "event",
         item: req.body,
@@ -1148,25 +1103,20 @@ app.post("/admin/events/:id", requireAdmin, csrfProtection, async (req, res, nex
             : "Use a valid local media path or HTTPS image URL."),
       });
     }
-    await pool.query(
-      `UPDATE events SET locale=$2,title=$3,slug=$4,summary=$5,body=$6,location=$7,
-       starts_at=$8,image_url=$9,published=$10,updated_at=NOW() WHERE id=$1`,
-      [
-        req.params.id,
-        contentLocale(req),
-        title,
-        slugify(req.body.slug || req.body.title),
-        cleanText(req.body.summary, 500),
-        body,
-        cleanText(req.body.location, 180),
-        startsAt,
-        imageUrl,
-        req.body.published === "on",
-      ],
-    );
+    await updateOne("events", { id: req.params.id }, { $set: {
+      locale: contentLocale(req),
+      title,
+      slug: slugify(req.body.slug || req.body.title),
+      summary: cleanText(req.body.summary, 500),
+      body,
+      location: cleanText(req.body.location, 180),
+      starts_at: startsAt,
+      image_url: imageUrl,
+      published: req.body.published === "on",
+    } });
     res.redirect("/admin/events");
   } catch (error) {
-    if (error.code === "23505") {
+    if (isDuplicateKeyError(error)) {
       return res.status(409).render("admin/item-form", {
         kind: "event",
         item: { ...req.body, id: req.params.id },
@@ -1179,7 +1129,7 @@ app.post("/admin/events/:id", requireAdmin, csrfProtection, async (req, res, nex
 
 app.post("/admin/events/:id/delete", requireAdmin, csrfProtection, async (req, res, next) => {
   try {
-    await pool.query("DELETE FROM events WHERE id=$1", [req.params.id]);
+    await deleteOne("events", { id: req.params.id });
     res.redirect("/admin/events");
   } catch (error) {
     next(error);
@@ -1188,8 +1138,8 @@ app.post("/admin/events/:id/delete", requireAdmin, csrfProtection, async (req, r
 
 app.get("/admin/submissions", requireAdmin, async (req, res, next) => {
   try {
-    const result = await pool.query("SELECT * FROM submissions ORDER BY created_at DESC LIMIT 500");
-    res.render("admin/submissions", { items: result.rows });
+    const items = await find("submissions", {}, { sort: { created_at: -1 }, limit: 500 });
+    res.render("admin/submissions", { items });
   } catch (error) {
     next(error);
   }
@@ -1197,7 +1147,7 @@ app.get("/admin/submissions", requireAdmin, async (req, res, next) => {
 
 app.post("/admin/submissions/:id/delete", requireAdmin, csrfProtection, async (req, res, next) => {
   try {
-    await pool.query("DELETE FROM submissions WHERE id=$1", [req.params.id]);
+    await deleteOne("submissions", { id: req.params.id });
     res.redirect("/admin/submissions");
   } catch (error) {
     next(error);
