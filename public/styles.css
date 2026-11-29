@@ -36,8 +36,7 @@ h3 { font-size: 1.35rem; }
 
 .site-header { position: relative; z-index: 5; background: #f59e0b; border-bottom: 1px solid rgba(23, 35, 30, .12); }
 .header-inner { min-height: 88px; display: flex; align-items: center; justify-content: space-between; gap: 30px; }
-.brand { display: inline-flex; align-items: center; gap: 12px; flex-shrink: 0; }
-.brand-mark { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; color: var(--green-deep); background: #fff7e8; border: 1px solid #edc58e; font-weight: 700; font-size: 1.25rem; }
+.brand { display: inline-flex; align-items: center; gap: 0; flex-shrink: 0; }
 .brand-name { display: flex; flex-direction: column; line-height: 1.2; }
 .brand-name > span { font-size: 1.05rem; font-weight: 700; letter-spacing: .08em; }
 .brand-name small { margin-top: 4px; color: var(--muted); font-size: .68rem; }
@@ -136,7 +135,7 @@ h3 { font-size: 1.35rem; }
 .history-heading h2 { max-width: 760px; }
 .history-layout { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); gap: 42px; align-items: start; }
 .history-photo, .president-photo { margin: 0; overflow: hidden; border-radius: 7px; background: var(--paper); }
-.history-photo img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; }
+.history-photo img, .president-photo img { display: block; width: 100%; height: auto; aspect-ratio: auto; object-fit: contain; }
 .history-photo figcaption, .president-photo figcaption { padding: 12px 15px; color: #68746d; font-size: .78rem; }
 .history-copy, .president-copy { color: var(--ink-soft); font-size: .97rem; line-height: 1.95; white-space: pre-line; }
 .president-section { color: var(--white); background: linear-gradient(125deg, #9d4400, #c55d00 58%, #d97508); }
@@ -145,7 +144,6 @@ h3 { font-size: 1.35rem; }
 .president-heading h2 { margin: 9px 0 0; }
 .president-layout { display: grid; grid-template-columns: minmax(0, .78fr) minmax(0, 1.22fr); gap: 42px; align-items: start; }
 .president-photo { position: sticky; top: 24px; border: 5px solid #ffffff25; background: #fff; }
-.president-photo img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
 .president-copy { color: #fff7ed; }
 .president-photo figcaption { color: #526056; }
 .section-heading { display: flex; align-items: end; justify-content: space-between; gap: 24px; margin-bottom: 34px; }
@@ -187,19 +185,23 @@ h3 { font-size: 1.35rem; }
 .empty-note-dark .empty-mark { color: var(--ink); background: var(--saffron); }
 
 .join-section { background: var(--paper); }
-.join-card { display: grid; grid-template-columns: 104px 1fr auto; align-items: center; gap: 32px; padding: 42px; border: 1px solid #e5e2d8; border-radius: 10px; background: var(--white); }
-.join-emblem { width: 94px; height: 94px; display: grid; place-items: center; border: 1px solid #edc58e; border-radius: 50%; color: var(--green); background: var(--saffron-pale); font-size: 2rem; font-weight: 700; }
+.join-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 32px; padding: 42px; border: 1px solid #e5e2d8; border-radius: 10px; background: var(--white); }
 .join-copy .eyebrow { margin-bottom: 8px; }
 .join-copy h2 { margin-bottom: 10px; font-size: clamp(1.7rem, 3vw, 2.3rem); }
 .join-copy > p:last-child { max-width: 650px; margin-bottom: 0; color: var(--ink-soft); }
 .site-footer { padding-top: 58px; color: #dae2dc; background: #10251c; }
 .footer-grid { display: flex; justify-content: space-between; gap: 35px; padding-bottom: 42px; }
-.footer-brand .brand-mark { color: var(--ink); background: var(--saffron); border-color: transparent; }
 .footer-brand .brand-name small { color: #aab8af; }
 .footer-grid > div:first-child > p { max-width: 390px; margin: 17px 0 0; color: #aab8af; font-size: .9rem; }
 .footer-links { display: flex; align-items: center; flex-wrap: wrap; gap: 26px; }
 .footer-links a, .footer-bottom a { color: #d4ddd6; font-size: .86rem; }
 .footer-links a:hover, .footer-bottom a:hover { color: var(--saffron); }
+.footer-social { display: grid; gap: 12px; }
+.footer-social h2 { margin: 0; color: #d4ddd6; font-size: .9rem; letter-spacing: 0; }
+.social-links { display: flex; gap: 10px; }
+.social-links a { width: 40px; height: 40px; display: grid; place-items: center; border: 1px solid #ffffff3d; border-radius: 50%; color: #fff; transition: color .18s ease, background .18s ease, border-color .18s ease; }
+.social-links a:hover, .social-links a:focus-visible { color: var(--ink); background: var(--saffron); border-color: var(--saffron); }
+.social-links svg { width: 19px; height: 19px; fill: currentColor; }
 .footer-bottom { display: flex; justify-content: space-between; padding-block: 17px; border-top: 1px solid #ffffff20; color: #9eaca3; font-size: .78rem; }
 
 .page-main { min-height: 55vh; }
@@ -221,7 +223,6 @@ h3 { font-size: 1.35rem; }
 .form-section { padding-top: 70px; }
 .form-layout { display: grid; grid-template-columns: .8fr 1.2fr; gap: 76px; align-items: start; }
 .form-aside { position: sticky; top: 30px; }
-.form-seal { width: 76px; height: 76px; display: grid; place-items: center; margin-bottom: 22px; border-radius: 50%; color: var(--green); background: var(--saffron-pale); font-size: 1.8rem; font-weight: 700; }
 .form-aside h2 { font-size: 2.3rem; }
 .form-aside p { color: var(--ink-soft); }
 .public-form { padding: 34px; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 12px 40px #17231e08; }
@@ -284,7 +285,6 @@ textarea { resize: vertical; }
 .admin-body { min-height: 100vh; background: #f7f8f6; }
 .admin-header { border-top: 4px solid var(--saffron); box-shadow: 0 3px 14px #17231e08; }
 .admin-header-inner { min-height: 76px; display: flex; justify-content: space-between; align-items: center; }
-.admin-brand .brand-mark { width: 38px; height: 38px; font-size: 1.1rem; }
 .admin-brand .brand-name small { font-size: .7rem; }
 .admin-account { display: flex; align-items: center; gap: 16px; color: #64746a; font-size: .85rem; }
 .admin-account form { margin: 0; }
@@ -397,6 +397,8 @@ textarea { resize: vertical; }
 .content-form .button { justify-self: start; }
 .icon-delete { width: 30px; height: 30px; border: 0; border-radius: 50%; color: #8d2923; background: #fbefed; font-size: 1.3rem; cursor: pointer; }
 .notice { padding: 13px 16px; border: 1px solid #bad0c0; border-radius: 5px; color: #285d3a; background: #edf6ef; }
+.admin-db-warning { padding: 12px 0; border-bottom: 1px solid #edcf91; color: #64420b; background: #fff5df; font-size: .86rem; line-height: 1.6; }
+.admin-db-warning strong { color: #493006; }
 .empty-admin { padding: 30px; color: var(--muted); text-align: center; }
 .empty-admin p { margin-bottom: 10px; }
 .table-panel { padding: 0; overflow: hidden; }
@@ -452,7 +454,6 @@ td small a { color: #35684b; }
 @media (max-width: 700px) {
   .container { width: min(100% - 36px, 540px); }
   .header-inner { min-height: 72px; }
-  .brand-mark { width: 39px; height: 39px; }
   .brand-name > span { font-size: .95rem; }
   .brand-name small { max-width: 190px; font-size: .61rem; }
   .menu-toggle { display: block; }
@@ -495,7 +496,6 @@ td small a { color: #35684b; }
   .event-copy p { font-size: .82rem; }
   .event-arrow { width: 29px; height: 29px; }
   .join-card { grid-template-columns: 1fr; gap: 18px; padding: 25px; }
-  .join-emblem { width: 68px; height: 68px; font-size: 1.5rem; }
   .join-card > .button { justify-self: start; }
   .footer-grid { flex-direction: column; gap: 28px; }
   .footer-links { gap: 14px 22px; }

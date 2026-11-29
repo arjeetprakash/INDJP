@@ -11,7 +11,6 @@ import MongoStore from "connect-mongo";
 import rateLimit from "express-rate-limit";
 import helmet from "helmet";
 import multer from "multer";
-import sharp from "sharp";
 import {
   clientPromise,
   countDocuments,
@@ -22,6 +21,9 @@ import {
   insertOne,
   isDuplicateKeyError,
   isLocalDatabase,
+  openImageFromDatabase,
+  saveImageToDatabase,
+  deleteImageFromDatabase,
   updateOne,
 } from "./db.js";
 import { getLocale, locales } from "./locales.js";
@@ -84,6 +86,28 @@ app.use(
   }),
 );
 app.use("/media", express.static(uploadDir, { maxAge: "1d", immutable: true }));
+app.get("/media/:filename", async (req, res, next) => {
+  const { filename } = req.params;
+  if (!/^[a-f0-9-]+\.webp$/i.test(filename)) return res.sendStatus(404);
+
+  try {
+    const image = await openImageFromDatabase(filename);
+    if (!image) return res.sendStatus(404);
+    res.set({
+      "Content-Type": image.contentType,
+      "Content-Length": String(image.length),
+      "Cache-Control": "public, max-age=86400, immutable",
+      "X-Content-Type-Options": "nosniff",
+    });
+    image.stream.once("error", (error) => {
+      if (res.headersSent) return res.destroy(error);
+      next(error);
+    });
+    image.stream.pipe(res);
+  } catch (error) {
+    next(error);
+  }
+});
 app.use(
   "/assets",
   express.static(path.join(__dirname, "public"), {
@@ -97,6 +121,7 @@ app.use((req, res, next) => {
   }
   res.locals.csrfToken = req.session.csrfToken;
   res.locals.adminUser = req.session.adminUser || null;
+  res.locals.isLocalDatabase = isLocalDatabase;
   res.locals.currentPath = req.path;
   next();
 });
@@ -225,7 +250,6 @@ app.get("/news", async (req, res, next) => {
     const items = await find("articles", { locale: req.locale, published: true }, {
       projection: { title: 1, slug: 1, summary: 1, image_url: 1, published_at: 1, created_at: 1 },
       sort: { published_at: -1, created_at: -1 },
-      limit: 50,
     });
     await renderPublic(res, "listing", {
       locale: req.locale,
@@ -269,9 +293,8 @@ app.get("/events", async (req, res, next) => {
       published: true,
       $or: [{ starts_at: null }, { starts_at: { $gte: new Date() } }],
     }, {
-      projection: { title: 1, slug: 1, summary: 1, image_url: 1, location: 1, starts_at: 1 },
+      projection: { title: 1, slug: 1, summary: 1, body: 1, image_url: 1, location: 1, starts_at: 1 },
       sort: { starts_at: 1 },
-      limit: 50,
     });
     items.sort((left, right) => {
       if (!left.starts_at) return right.starts_at ? 1 : 0;
@@ -599,7 +622,6 @@ async function getMediaLibrary() {
   const uploaded = await find("media", {}, {
     projection: { id: 1, filename: 1, alt_text: 1 },
     sort: { created_at: -1 },
-    limit: 100,
   });
   images.push(
     ...uploaded.map((item) => ({
@@ -611,10 +633,10 @@ async function getMediaLibrary() {
     })),
   );
   const references = await Promise.all([
-    find("articles", { image_url: { $ne: "" } }, { projection: { image_url: 1 }, limit: 100 }),
-    find("events", { image_url: { $ne: "" } }, { projection: { image_url: 1 }, limit: 100 }),
-    find("homepage_slides", { image_url: { $ne: "" } }, { projection: { image_url: 1 }, limit: 100 }),
-    find("page_content", {}, { projection: { hero_image: 1, history_image: 1, president_image: 1 }, limit: 10 }),
+    find("articles", { image_url: { $ne: "" } }, { projection: { image_url: 1 } }),
+    find("events", { image_url: { $ne: "" } }, { projection: { image_url: 1 } }),
+    find("homepage_slides", { image_url: { $ne: "" } }, { projection: { image_url: 1 } }),
+    find("page_content", {}, { projection: { hero_image: 1, history_image: 1, president_image: 1 } }),
   ]);
   const referencedUrls = references.flatMap((rows) =>
     rows.flatMap((row) => [row.image_url, row.hero_image, row.history_image, row.president_image].filter(Boolean)),
@@ -836,21 +858,48 @@ app.post("/admin/media", requireAdmin, imageUpload.single("image"), csrfProtecti
 });
 
 async function storeUploadedImage(file, altText) {
+  const { default: sharp } = await import("sharp");
+
   const filename = `${crypto.randomUUID()}.webp`;
-  const output = await sharp(file.buffer, { limitInputPixels: 40_000_000 })
+
+  const output = await sharp(file.buffer, {
+    limitInputPixels: 40_000_000,
+  })
     .rotate()
-    .resize({ width: 2200, height: 1600, fit: "inside", withoutEnlargement: true })
+    .resize({
+      width: 2200,
+      height: 1600,
+      fit: "inside",
+      withoutEnlargement: true,
+    })
     .webp({ quality: 84 })
     .toBuffer();
-  await fs.writeFile(path.join(uploadDir, filename), output, { flag: "wx" });
-  const image = await insertOne("media", {
-    filename,
-    alt_text: cleanText(altText, 200),
-  });
+
+  if (isLocalDatabase) {
+    await fs.writeFile(path.join(uploadDir, filename), output, { flag: "wx" });
+  } else {
+    await saveImageToDatabase(filename, output);
+  }
+
+  let image;
+  try {
+    image = await insertOne("media", {
+      filename,
+      alt_text: cleanText(altText, 200),
+    });
+  } catch (error) {
+    if (isLocalDatabase) {
+      await fs.rm(path.join(uploadDir, filename), { force: true });
+    } else {
+      await deleteImageFromDatabase(filename);
+    }
+    throw error;
+  }
+
   return {
     id: image.id,
-    url: `/media/${encodeURIComponent(image.filename)}`,
-    name: image.alt_text || image.filename,
+    url: `/media/${encodeURIComponent(filename)}`,
+    name: image.alt_text || filename,
     source: "Uploaded",
     removable: true,
   };
@@ -893,8 +942,13 @@ app.post("/admin/media/:id/delete", requireAdmin, csrfProtection, async (req, re
         t: locales[req.locale],
       });
     }
+    if (isLocalDatabase) {
+      await fs.rm(path.join(uploadDir, image.filename), { force: true });
+    } else {
+      await deleteImageFromDatabase(image.filename);
+      await fs.rm(path.join(uploadDir, image.filename), { force: true });
+    }
     await deleteOne("media", { id: req.params.id });
-    await fs.rm(path.join(uploadDir, image.filename), { force: true });
     res.redirect("/admin/media?deleted=1");
   } catch (error) {
     next(error);
@@ -906,7 +960,6 @@ app.get("/admin/articles", requireAdmin, async (req, res, next) => {
     const items = await find("articles", {}, {
       projection: { id: 1, locale: 1, title: 1, slug: 1, published: 1, updated_at: 1 },
       sort: { updated_at: -1 },
-      limit: 100,
     });
     res.render("admin/items", { kind: "article", items });
   } catch (error) {
@@ -1022,7 +1075,6 @@ app.get("/admin/events", requireAdmin, async (req, res, next) => {
     const items = await find("events", {}, {
       projection: { id: 1, locale: 1, title: 1, slug: 1, published: 1, updated_at: 1 },
       sort: { updated_at: -1 },
-      limit: 100,
     });
     res.render("admin/items", { kind: "event", items });
   } catch (error) {

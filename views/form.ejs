@@ -5,7 +5,7 @@
   </section>
   <section class="section form-section">
     <div class="container form-layout">
-      <div class="form-aside"><div class="form-seal">जन</div><h2><%= formType === "membership" ? page.join_title : t.contact %></h2><p><%= formType === "membership" ? page.join_text : t.footerText %></p></div>
+      <div class="form-aside"><h2><%= formType === "membership" ? page.join_title : t.contact %></h2><p><%= formType === "membership" ? page.join_text : t.footerText %></p></div>
       <form class="public-form <%= formType === 'membership' ? 'membership-form' : '' %>" method="post" action="<%= formType === 'membership' ? '/join' : '/contact' %>">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <% if (error) { %><p class="form-error" role="alert"><%= error %></p><% } %>

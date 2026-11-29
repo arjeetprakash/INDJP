@@ -1,5 +1,5 @@
 import bcrypt from "bcryptjs";
-import { MongoClient, ObjectId } from "mongodb";
+import { GridFSBucket, MongoClient, ObjectId } from "mongodb";
 import { defaultJoinForm } from "./form-config.js";
 import { defaultPageContent } from "./page-content-defaults.js";
 
@@ -22,6 +22,7 @@ if (isLocal) {
 }
 let mongoClient;
 let mongoDatabase;
+let mediaBucket;
 const createdAtCollections = new Set([
   "admins",
   "articles",
@@ -51,6 +52,7 @@ export const clientPromise = isLocal
       mongoClient = client;
       const databaseName = process.env.MONGODB_DB || undefined;
       mongoDatabase = databaseName ? client.db(databaseName) : client.db();
+      mediaBucket = new GridFSBucket(mongoDatabase, { bucketName: "media_uploads" });
       return client;
     });
 
@@ -269,7 +271,7 @@ export async function updateOne(name, filter, update, { upsert = false } = {}) {
   }
   const where = buildLocalWhere(filter, values);
   const result = await localDatabase.query(
-    `UPDATE ${sqlIdentifier(name)} SET ${assignments.join(", ")} WHERE ${where} RETURNING id`,
+    `UPDATE ${sqlIdentifier(name)} SET ${assignments.join(", ")} WHERE ${where} RETURNING 1`,
     values,
   );
   return { matchedCount: result.rows.length, modifiedCount: result.rows.length, upsertedId: null };
@@ -304,6 +306,38 @@ export async function countDocuments(name, filter = {}) {
   return result.rows[0].count;
 }
 
+export async function saveImageToDatabase(filename, buffer) {
+  if (isLocal) throw new Error("Database image storage is only available in production.");
+  await ensureMongoReady();
+  const upload = mediaBucket.openUploadStream(filename, {
+    contentType: "image/webp",
+  });
+  await new Promise((resolve, reject) => {
+    upload.once("error", reject);
+    upload.once("finish", resolve);
+    upload.end(buffer);
+  });
+}
+
+export async function openImageFromDatabase(filename) {
+  if (isLocal) return null;
+  await ensureMongoReady();
+  const file = await mediaBucket.find({ filename }).sort({ uploadDate: -1 }).limit(1).next();
+  if (!file) return null;
+  return {
+    stream: mediaBucket.openDownloadStream(file._id),
+    contentType: file.contentType || "image/webp",
+    length: file.length,
+  };
+}
+
+export async function deleteImageFromDatabase(filename) {
+  if (isLocal) return;
+  await ensureMongoReady();
+  const files = await mediaBucket.find({ filename }).limit(10).toArray();
+  await Promise.all(files.map((file) => mediaBucket.delete(file._id)));
+}
+
 export function isDuplicateKeyError(error) {
   return error?.code === 11000 || error?.code === "23505";
 }
@@ -325,6 +359,7 @@ async function initializeCollections() {
       CREATE TABLE IF NOT EXISTS join_form_config (locale TEXT PRIMARY KEY, definition JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
       CREATE TABLE IF NOT EXISTS media (id BIGSERIAL PRIMARY KEY, filename TEXT NOT NULL UNIQUE, alt_text TEXT NOT NULL DEFAULT '', created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
       CREATE TABLE IF NOT EXISTS homepage_slides (id BIGSERIAL PRIMARY KEY, locale TEXT NOT NULL, title TEXT NOT NULL, caption TEXT NOT NULL DEFAULT '', image_url TEXT NOT NULL, image_fit TEXT NOT NULL DEFAULT 'cover', position INTEGER NOT NULL DEFAULT 1, published BOOLEAN NOT NULL DEFAULT TRUE, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
+      CREATE TABLE IF NOT EXISTS site_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL DEFAULT '');
     `);
     return;
   }
@@ -337,6 +372,7 @@ async function initializeCollections() {
     collection("events").createIndex({ locale: 1, slug: 1 }, { unique: true }),
     collection("join_form_config").createIndex({ locale: 1 }, { unique: true }),
     collection("media").createIndex({ filename: 1 }, { unique: true }),
+    collection("site_settings").createIndex({ key: 1 }, { unique: true }),
     collection("articles").createIndex({ locale: 1, published: 1, published_at: -1 }),
     collection("events").createIndex({ locale: 1, published: 1, starts_at: 1 }),
     collection("submissions").createIndex({ created_at: -1 }),
@@ -351,12 +387,12 @@ export async function initializeDatabase() {
   await initializeCollections();
 
   for (const locale of ["hi", "en"]) {
-    await updateOne(
-      "join_form_config",
-      { locale },
-      { $set: { definition: defaultJoinForm(locale) } },
-      { upsert: true },
-    );
+    if (!(await findOne("join_form_config", { locale }))) {
+      await insertOne("join_form_config", {
+        locale,
+        definition: defaultJoinForm(locale),
+      });
+    }
   }
 
   for (const page of defaultPageContent) {
@@ -372,15 +408,11 @@ export async function initializeDatabase() {
     }
 
     const updates = {};
-    if (["हमारा उद्देश्य", "Our purpose"].includes(existing.about_title)) {
-      updates.about_title = page.about_title;
-      updates.about_text = page.about_text;
-    }
-    if (["जनभागीदारी से बदलाव", "Change through participation"].includes(existing.join_title)) {
-      updates.join_title = page.join_title;
-      updates.join_text = page.join_text;
-    }
     for (const field of [
+      "about_title",
+      "about_text",
+      "join_title",
+      "join_text",
       "history_image",
       "history_title",
       "history_text",
@@ -402,7 +434,8 @@ export async function initializeDatabase() {
     if (Object.keys(updates).length) await updateOne("page_content", { locale: page.locale }, { $set: updates });
   }
 
-  if (await countDocuments("homepage_slides") === 0) {
+  const slideDefaultsInitialized = await findOne("site_settings", { key: "homepage_slides_initialized" });
+  if (!slideDefaultsInitialized && await countDocuments("homepage_slides") === 0) {
     const slides = [
       {
         image: "/assets/images/home-slide-1.webp",
@@ -459,6 +492,12 @@ export async function initializeDatabase() {
         });
       }
     }
+  }
+  if (!slideDefaultsInitialized) {
+    await insertOne("site_settings", {
+      key: "homepage_slides_initialized",
+      value: "true",
+    });
   }
 
   if (await countDocuments("admins") === 0) {

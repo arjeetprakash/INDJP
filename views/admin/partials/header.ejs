@@ -5,17 +5,22 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
   <title><%= title ? `${title} | INDJP Admin` : "INDJP Admin" %></title>
-  <link rel="stylesheet" href="/assets/styles.css?v=6">
+  <link rel="stylesheet" href="/assets/styles.css?v=8">
 </head>
 <body class="admin-body">
   <header class="admin-header">
     <div class="container admin-header-inner">
-      <a class="brand admin-brand" href="/admin/dashboard"><span class="brand-mark">जन</span><span class="brand-name"><span>INDJP</span><small>Site administration</small></span></a>
+      <a class="brand admin-brand" href="/admin/dashboard"><span class="brand-name"><span>INDJP</span><small>Site administration</small></span></a>
       <% if (adminUser) { %>
         <div class="admin-account"><span><%= adminUser.email %></span><form method="post" action="/admin/logout"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="button button-outline" type="submit">Sign out</button></form></div>
       <% } %>
     </div>
   </header>
+  <% if (adminUser && isLocalDatabase) { %>
+    <aside class="admin-db-warning" role="status">
+      <div class="container"><strong>Local preview only:</strong> edits are saved in this computer's local database and are not visible to other devices. To share updates, configure MongoDB Atlas for the hosted site and make the changes in that site's admin panel. Local edits are not copied to Atlas automatically.</div>
+    </aside>
+  <% } %>
   <% if (adminUser) { %>
   <div class="admin-nav-wrap"><nav class="container admin-nav" aria-label="Admin navigation">
     <a href="/admin/dashboard" class="<%= currentPath === '/admin/dashboard' ? 'active' : '' %>">Overview</a>
